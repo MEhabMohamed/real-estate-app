@@ -24,7 +24,7 @@ export const RepPortfolio: React.FC<RepPortfolioProps> = ({ portfolio }) => {
               <img src={portfolio.photoUrl} alt={portfolio.name} className="absolute inset-0 w-full h-full object-cover" />
               <div className="absolute inset-0 border border-white/10 rounded-2xl pointer-events-none" />
             </div>
-            
+
             <div className="p-5 rounded-2xl border border-white/8 glass-panel">
               <h4 className="text-sm font-semibold text-white mb-4 uppercase tracking-wider">Direct Inquiries</h4>
               <div className="flex flex-col gap-3">
@@ -32,10 +32,10 @@ export const RepPortfolio: React.FC<RepPortfolioProps> = ({ portfolio }) => {
                   <Phone size={16} className="text-[#10b981]" />
                   <span>{portfolio.phone}</span>
                 </a>
-                <a 
-                  href={`https://wa.me/${portfolio.whatsapp}`} 
-                  target="_blank" 
-                  rel="noreferrer" 
+                <a
+                  href={`https://wa.me/${portfolio.whatsapp}`}
+                  target="_blank"
+                  rel="noreferrer"
                   className="flex items-center gap-3 text-slate-400 no-underline text-sm font-medium transition-colors hover:text-[#10b981]"
                 >
                   <MessageSquare size={16} className="text-[#10b981]" />
@@ -59,7 +59,7 @@ export const RepPortfolio: React.FC<RepPortfolioProps> = ({ portfolio }) => {
             <p className="text-base text-slate-400 leading-relaxed mb-8">{portfolio.bio}</p>
 
             {/* Performance Stats */}
-            <div className="grid grid-cols-3 gap-4 mb-10">
+            <div className="flex flex-wrap justify-center gap-4 mb-10">
               <div className="p-4 rounded-2xl text-center border border-white/5 glass-panel">
                 <span className="block text-2xl md:text-3xl font-bold text-white mb-1">{portfolio.experienceYears}+</span>
                 <span className="text-[10px] md:text-xs text-slate-500 font-semibold uppercase">Years Experience</span>

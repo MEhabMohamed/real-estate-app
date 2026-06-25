@@ -42,7 +42,7 @@ export const Footer: React.FC<FooterProps> = ({ siteInfo, onNavigate }) => {
 
           {/* Working Hours */}
           <div className="flex flex-col gap-5">
-            <h4 className="text-[15px] font-semibold text-white uppercase tracking-wider">Brokerage Hours</h4>
+            <h4 className="text-[15px] font-semibold text-white uppercase tracking-wider">Working Hours</h4>
             <div className="flex items-start gap-3">
               <Clock size={16} className="mt-1 flex-shrink-0 text-[#10b981]" />
               <span className="text-sm text-slate-400 leading-relaxed">{siteInfo.workingHours}</span>
@@ -53,7 +53,7 @@ export const Footer: React.FC<FooterProps> = ({ siteInfo, onNavigate }) => {
         {/* Bottom row */}
         <div className="flex flex-col sm:flex-row justify-between items-center pt-8 border-t border-white/5 mt-10 gap-5 text-center sm:text-left">
           <p className="text-xs md:text-sm text-slate-500">
-            &copy; {new Date().getFullYear()} {siteInfo.title}. All rights reserved. Developed to luxury standards.
+            For more information, visit our <a href="https://selena-development.com/home" target="_blank" className="text-[#10b981]">website</a>
           </p>
           <div className="flex items-center gap-3">
             <a
@@ -64,7 +64,7 @@ export const Footer: React.FC<FooterProps> = ({ siteInfo, onNavigate }) => {
               }}
               className="text-xs md:text-sm text-slate-500 no-underline transition-colors hover:text-white"
             >
-              Broker Portal
+              Admin Portal
             </a>
             <span className="text-white/5">|</span>
             <span className="text-xs md:text-sm text-slate-500">Private Client Office</span>
