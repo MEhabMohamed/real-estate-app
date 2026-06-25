@@ -13,6 +13,8 @@ dist-ssr
 *.local
 .env
 .env.example
+*.db
+development_history.md
 
 # Editor directories and files
 .vscode/*
