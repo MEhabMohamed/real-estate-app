@@ -86,7 +86,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     location: '',
     bedrooms: 2,
     bathrooms: 2,
-    areaSqFt: 1200,
+    areaSqMt: 1200,
     imageUrl: 'https://images.unsplash.com/photo-1564013799919-ab600027ffc6?auto=format&fit=crop&w=800&q=80',
     description: '',
     status: 'available',
@@ -198,7 +198,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       location: '',
       bedrooms: 2,
       bathrooms: 2,
-      areaSqFt: 1200,
+      areaSqMt: 1200,
       imageUrl: 'https://images.unsplash.com/photo-1564013799919-ab600027ffc6?auto=format&fit=crop&w=800&q=80',
       description: '',
       status: 'available',
@@ -609,7 +609,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
                       <div className="form-row">
                         <div className="form-group">
-                          <label className="form-label">Price (USD)</label>
+                          <label className="form-label">Price (EGP)</label>
                           <input
                             type="number"
                             required
@@ -681,12 +681,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           />
                         </div>
                         <div className="form-group">
-                          <label className="form-label">Area (sqft)</label>
+                          <label className="form-label">Area (SqMt)</label>
                           <input
                             type="number"
                             required
-                            value={newUnit.areaSqFt}
-                            onChange={(e) => setNewUnit({ ...newUnit, areaSqFt: Number(e.target.value) })}
+                            value={newUnit.areaSqMt}
+                            onChange={(e) => setNewUnit({ ...newUnit, areaSqMt: Number(e.target.value) })}
                             className="form-control"
                           />
                         </div>
@@ -744,7 +744,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               </span>
                             </div>
                             <p className="text-xs text-slate-400">
-                              {unit.location} • ${unit.price.toLocaleString()}
+                              {unit.location} • EGP {unit.price.toLocaleString()}
                             </p>
                             <div className="flex items-center gap-3 mt-1.5">
                               <button
@@ -1204,6 +1204,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     </div>
                   </div>
 
+
                   <button type="submit" className="self-start mt-2.5 py-3 px-6 text-sm flex items-center gap-2 btn btn-primary">
                     <Save size={16} />
                     <span>Save Site Settings</span>
@@ -1297,7 +1298,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                   <p className="text-xs text-[#10b981] font-bold">
                                     {new Intl.NumberFormat('en-US', {
                                       style: 'currency',
-                                      currency: 'USD',
+                                      currency: 'EGP',
                                       maximumFractionDigits: 0
                                     }).format(inq.propertyPrice)}
                                   </p>

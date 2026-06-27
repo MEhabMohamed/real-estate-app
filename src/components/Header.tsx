@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Building2, Menu, X, LogOut } from 'lucide-react';
+import { Building2, Menu, X, LogOut, Sun, Moon } from 'lucide-react';
 import type { SiteInfo } from '../db/dbTypes';
 
 interface HeaderProps {
@@ -8,6 +8,8 @@ interface HeaderProps {
   onNavigate: (path: string, hash?: string) => void;
   isAdmin: boolean;
   logout: () => void;
+  theme: 'light' | 'dark';
+  onToggleTheme: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -15,7 +17,9 @@ export const Header: React.FC<HeaderProps> = ({
   currentPath,
   onNavigate,
   isAdmin,
-  logout
+  logout,
+  theme,
+  onToggleTheme
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -63,6 +67,14 @@ export const Header: React.FC<HeaderProps> = ({
         )}
 
         <div className="flex items-center gap-3">
+          <button
+            onClick={onToggleTheme}
+            className="p-2.5 rounded-xl border border-white/8 hover:bg-white/5 transition-colors cursor-pointer text-[#f8fafc] flex items-center justify-center theme-toggle-btn"
+            aria-label="Toggle Theme"
+          >
+            {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
+          </button>
+
           {isAdminPage ? (
             <div className="flex items-center gap-3">
               <button

@@ -7,6 +7,7 @@ export interface SiteInfo {
   address: string;
   workingHours: string;
   tagline: string;
+  theme?: string;
 }
 
 export interface PropertyUnit {
@@ -16,7 +17,7 @@ export interface PropertyUnit {
   location: string;
   bedrooms: number;
   bathrooms: number;
-  areaSqFt: number;
+  areaSqMt: number;
   imageUrl: string;
   description: string;
   status: 'available' | 'sold';

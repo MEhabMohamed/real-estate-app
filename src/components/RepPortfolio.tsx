@@ -59,13 +59,13 @@ export const RepPortfolio: React.FC<RepPortfolioProps> = ({ portfolio }) => {
             <p className="text-base text-slate-400 leading-relaxed mb-8">{portfolio.bio}</p>
 
             {/* Performance Stats */}
-            <div className="flex flex-wrap justify-center gap-4 mb-10">
+            <div className="flex flex-wrap justify-center gap-4 mb-10 performance-stats">
               <div className="p-4 rounded-2xl text-center border border-white/5 glass-panel">
                 <span className="block text-2xl md:text-3xl font-bold text-white mb-1">{portfolio.experienceYears}+</span>
                 <span className="text-[10px] md:text-xs text-slate-500 font-semibold uppercase">Years Experience</span>
               </div>
               <div className="p-4 rounded-2xl text-center border border-white/5 glass-panel">
-                <span className="block text-2xl md:text-3xl font-bold text-white mb-1">${(portfolio.unitsSold * 1.4).toFixed(0)}M+</span>
+                <span className="block text-2xl md:text-3xl font-bold text-white mb-1">EGP {(portfolio.unitsSold * 1.4).toFixed(0)}M+</span>
                 <span className="text-[10px] md:text-xs text-slate-500 font-semibold uppercase">Volume Closed</span>
               </div>
               <div className="p-4 rounded-2xl text-center border border-white/5 glass-panel">

@@ -6,17 +6,12 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
+development_history.md
 
 node_modules
 dist
 dist-ssr
 *.local
-.env
-.env.example
-*.db
-development_history.md
-Dockerfile
-.dockerignore
 
 # Editor directories and files
 .vscode/*
@@ -28,3 +23,17 @@ Dockerfile
 *.njsproj
 *.sln
 *.sw?
+
+# Environments
+.env
+.env.local
+.env.*.local
+
+# BMad AI Agent Workflows and Output
+_bmad/
+_bmad-output/
+.agent/
+
+# Developer utility scripts
+scripts/
+

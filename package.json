@@ -9,7 +9,7 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "deploy": "gcloud builds submit --tag gcr.io/fatma-real-estate/real-estate-app --timeout=900s && gcloud run deploy real-estate-service --image=gcr.io/fatma-real-estate/real-estate-app --platform=managed --region=us-central1 --add-cloudsql-instances=fatma-real-estate:us-central1:real-estate-db --set-env-vars=\"DB_USER=postgres,DB_PASSWORD=Jj@909090,DB_NAME=real_estate_db,DB_SOCKET_PATH=/cloudsql/fatma-real-estate:us-central1:real-estate-db\" --allow-unauthenticated --port=5000 --quiet"
+    "deploy": "gcloud builds submit --tag gcr.io/fatma-real-estate/real-estate-app --timeout=900s && gcloud run deploy real-estate-service --image=gcr.io/fatma-real-estate/real-estate-app --platform=managed --region=us-central1 --add-cloudsql-instances=fatma-real-estate:us-central1:real-estate-db --set-env-vars=\"DB_USER=postgres,DB_PASSWORD=$DB_PASSWORD,DB_NAME=real_estate_db,DB_SOCKET_PATH=/cloudsql/fatma-real-estate:us-central1:real-estate-db,WAVALIDATOR_API_KEY=$WAVALIDATOR_API_KEY\" --allow-unauthenticated --port=5000 --quiet"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",

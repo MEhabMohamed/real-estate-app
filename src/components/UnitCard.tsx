@@ -18,7 +18,7 @@ export const UnitCard: React.FC<UnitCardProps> = ({
   const formatPrice = (price: number) => {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
-      currency: 'USD',
+      currency: 'EGP',
       maximumFractionDigits: 0
     }).format(price);
   };
@@ -80,7 +80,7 @@ export const UnitCard: React.FC<UnitCardProps> = ({
           </div>
           <div className="flex items-center gap-1.5">
             <Ruler size={16} className="text-[#10b981]" />
-            <span className="text-[13px] text-slate-400 font-medium">{unit.areaSqFt.toLocaleString()} sqft</span>
+            <span className="text-[13px] text-slate-400 font-medium">{unit.areaSqMt.toLocaleString()} SqMt</span>
           </div>
         </div>
 

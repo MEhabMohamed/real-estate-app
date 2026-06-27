@@ -47,7 +47,7 @@ export const UnitsGrid: React.FC<UnitsGridProps> = ({ units, siteInfo }) => {
       .sort((a, b) => {
         if (sortBy === 'price-asc') return a.price - b.price;
         if (sortBy === 'price-desc') return b.price - a.price;
-        if (sortBy === 'size') return b.areaSqFt - a.areaSqFt;
+        if (sortBy === 'size') return b.areaSqMt - a.areaSqMt;
         return 0; // 'featured' keeps original order
       });
   }, [units, searchTerm, selectedType, selectedStatus, sortBy]);
@@ -81,7 +81,8 @@ export const UnitsGrid: React.FC<UnitsGridProps> = ({ units, siteInfo }) => {
             customerName: inquiryForm.name,
             customerEmail: inquiryForm.email,
             customerPhone: inquiryForm.phone,
-            customerMessage: inquiryForm.note
+            customerMessage: inquiryForm.note,
+            hasWhatsApp
           })
         });
 
@@ -106,7 +107,8 @@ export const UnitsGrid: React.FC<UnitsGridProps> = ({ units, siteInfo }) => {
     } else {
       setSubmitSuccess(true);
       setTimeout(() => {
-        const whatsappText = encodeURIComponent(inquiryForm.note);
+        const messageText = `I am inquiring about: "${inquireUnit?.title || ''}" unit.\nMy inquiry is: "${inquiryForm.note}".`;
+        const whatsappText = encodeURIComponent(messageText);
         // Clean number to only contain digits
         const rawNumber = siteInfo.whatsapp || siteInfo.phone || '15557891024';
         const cleanNumber = rawNumber.replace(/\D/g, '');
@@ -249,7 +251,7 @@ export const UnitsGrid: React.FC<UnitsGridProps> = ({ units, siteInfo }) => {
                   <p className="text-base font-bold text-[#10b981] mt-1">
                     {new Intl.NumberFormat('en-US', {
                       style: 'currency',
-                      currency: 'USD',
+                      currency: 'EGP',
                       maximumFractionDigits: 0
                     }).format(inquireUnit.price)}
                   </p>

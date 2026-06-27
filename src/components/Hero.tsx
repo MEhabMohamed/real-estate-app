@@ -5,9 +5,10 @@ import { ArrowDown } from 'lucide-react';
 interface HeroProps {
   siteInfo: SiteInfo;
   backgroundImage: string;
+  theme: 'light' | 'dark';
 }
 
-export const Hero: React.FC<HeroProps> = ({ siteInfo, backgroundImage }) => {
+export const Hero: React.FC<HeroProps> = ({ siteInfo, backgroundImage, theme }) => {
   const scrollIntervalRef = useRef<number | null>(null);
   const justStoppedRef = useRef<boolean>(false);
 
@@ -71,9 +72,14 @@ export const Hero: React.FC<HeroProps> = ({ siteInfo, backgroundImage }) => {
   };
 
   const isGradient = backgroundImage.startsWith('linear-gradient') || backgroundImage.startsWith('radial-gradient');
+  const isLight = theme === 'light';
   const bgStyle = isGradient
     ? { background: backgroundImage }
-    : { backgroundImage: `linear-gradient(rgba(10, 14, 23, 0.4), rgba(10, 14, 23, 0.85)), url("${backgroundImage}")` };
+    : {
+      backgroundImage: isLight
+        ? `linear-gradient(rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.2)), url("${backgroundImage}")`
+        : `linear-gradient(rgba(10, 14, 23, 0.1), rgba(10, 14, 23, 0.2)), url("${backgroundImage}")`
+    };
 
   return (
     <section
@@ -84,10 +90,10 @@ export const Hero: React.FC<HeroProps> = ({ siteInfo, backgroundImage }) => {
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_30%,rgba(16,185,129,0.08)_0%,transparent_70%)] pointer-events-none"></div>
 
       <div className="max-w-[850px] flex flex-col items-center z-10 animate-fade-in">
-        <h1 className="text-4xl sm:text-5xl md:text-[64px] text-white leading-[1.1] mb-5 tracking-tight drop-shadow-[0_4px_20px_rgba(0,0,0,0.4)] serif-font">
+        <h1 className="text-4xl sm:text-5xl md:text-[64px] text-white leading-[1.1] mb-5 tracking-tight drop-shadow-[0_4px_20px_rgba(0,0,0,0.4)] serif-font hero-title">
           {siteInfo.title}
         </h1>
-        <p className="text-lg sm:text-xl text-slate-300 mb-10 max-w-[650px] font-normal drop-shadow-[0_2px_10px_rgba(0,0,0,0.3)]">
+        <p className="text-lg sm:text-xl text-slate-300 mb-10 max-w-[650px] font-normal drop-shadow-[0_2px_10px_rgba(0,0,0,0.3)] hero-tagline">
           {siteInfo.tagline}
         </p>
 
@@ -106,10 +112,26 @@ export const Hero: React.FC<HeroProps> = ({ siteInfo, backgroundImage }) => {
           </div>
         </div>
 
-        <button onClick={handleExploreClick} className="mt-16 bg-transparent border-none text-slate-400 cursor-pointer flex flex-col items-center gap-2 text-sm font-medium transition-colors hover:text-white">
-          <span className="tracking-wider">Explore Properties</span>
-          <ArrowDown size={18} className="animate-bounce" />
-        </button>
+        <div className="relative w-28 h-28 flex items-center justify-center mt-12 group cursor-pointer" onClick={handleExploreClick}>
+          {/* Glass Heart Background */}
+          <svg viewBox="0 0 100 100" className="absolute inset-0 w-full h-full transition-all duration-300 group-hover:scale-110">
+            <path 
+              d="M 50, 90 C 40, 80, 5, 60, 5, 35 C 5, 15, 20, 5, 35, 5 C 45, 5, 50, 10, 50, 15 C 50, 10, 55, 5, 65, 5 C 80, 5, 95, 15, 95, 35 C 95, 60, 60, 80, 50, 90 Z" 
+              className="heart-path"
+              strokeWidth="1.5"
+              style={{
+                backdropFilter: 'blur(12px)',
+                WebkitBackdropFilter: 'blur(12px)',
+              }}
+            />
+          </svg>
+
+          {/* Interactive Button */}
+          <button className="relative z-10 bg-transparent border-none text-slate-400 group-hover:text-white flex flex-col items-center gap-1.5 text-[11px] font-medium transition-colors hero-explore p-4 w-full h-full justify-center mt-[-8px] cursor-pointer">
+            <span className="tracking-wider uppercase text-[10px] font-bold">Explore</span>
+            <ArrowDown size={14} className="animate-bounce" />
+          </button>
+        </div>
       </div>
     </section>
   );

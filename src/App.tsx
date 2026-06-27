@@ -22,6 +22,7 @@ const EMPTY_DB: RealEstateDB = {
     address: '',
     workingHours: '',
     tagline: '',
+    theme: 'dark',
   },
   units: [],
   videos: [],
@@ -51,6 +52,16 @@ function App() {
   const [currentPath, setCurrentPath] = useState(window.location.pathname);
   const [isAdmin, setIsAdmin] = useState<boolean>(() => {
     return sessionStorage.getItem('aura_is_admin') === 'true';
+  });
+
+  // Client-side theme state defaulting to system theme
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    const saved = localStorage.getItem('site_theme');
+    if (saved === 'light' || saved === 'dark') {
+      return saved;
+    }
+    const systemPrefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    return systemPrefersDark ? 'dark' : 'light';
   });
 
   // Sync window path on popstate
@@ -120,6 +131,29 @@ function App() {
       document.title = db.siteInfo.title;
     }
   }, [db.siteInfo.title, dbError]);
+
+  // Sync HTML theme class with theme state
+  useEffect(() => {
+    const themeClass = theme === 'light' ? 'theme-light' : 'theme-dark';
+    document.documentElement.className = themeClass;
+    localStorage.setItem('site_theme', theme);
+  }, [theme]);
+
+  // Listen to system preference changes if no manual override is saved
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    const handleSystemThemeChange = (e: MediaQueryListEvent) => {
+      if (!localStorage.getItem('site_theme')) {
+        setTheme(e.matches ? 'dark' : 'light');
+      }
+    };
+    mediaQuery.addEventListener('change', handleSystemThemeChange);
+    return () => mediaQuery.removeEventListener('change', handleSystemThemeChange);
+  }, []);
+
+  const toggleTheme = () => {
+    setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
+  };
 
   const handleSaveDb = async (newDb: RealEstateDB) => {
     try {
@@ -221,6 +255,8 @@ function App() {
         onNavigate={navigate}
         isAdmin={isAdmin}
         logout={handleLogout}
+        theme={theme}
+        onToggleTheme={toggleTheme}
       />
 
       {isHome ? (
@@ -229,6 +265,7 @@ function App() {
             <Hero 
               siteInfo={db.siteInfo} 
               backgroundImage={db.backgroundImage} 
+              theme={theme}
             />
           </ScrollAnimatedSection>
           

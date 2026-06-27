@@ -47,7 +47,7 @@ function updatePasscodeInEnv(newPasscode: string) {
   if (fs.existsSync(envPath)) {
     content = fs.readFileSync(envPath, 'utf8');
   }
-  
+
   const linePattern = /^ADMIN_PASSCODE=.*$/m;
   if (linePattern.test(content)) {
     content = content.replace(linePattern, `ADMIN_PASSCODE=${newPasscode}`);
@@ -57,7 +57,7 @@ function updatePasscodeInEnv(newPasscode: string) {
     }
     content += `ADMIN_PASSCODE=${newPasscode}\n`;
   }
-  
+
   fs.writeFileSync(envPath, content, 'utf8');
   process.env.ADMIN_PASSCODE = newPasscode;
 }
@@ -65,7 +65,7 @@ function updatePasscodeInEnv(newPasscode: string) {
 // Database initialization
 async function initDB() {
   dbConnectionError = '';
-  
+
   // First try to connect to the target database directly
   try {
     const client = await pool.connect();
@@ -73,7 +73,7 @@ async function initDB() {
     console.log(`Connected directly to target database.`);
   } catch (directErr) {
     console.log(`Direct database connection failed, attempting database creation...`);
-    
+
     // Only attempt database creation if not using connection string
     if (process.env.DATABASE_URL) {
       console.error('Cannot attempt DB creation when DATABASE_URL is used.');
@@ -81,7 +81,7 @@ async function initDB() {
       dbConnected = false;
       return false;
     }
-    
+
     // 1. Try to create the database if it doesn't exist
     const adminPool = new Pool({
       ...dbConfig,
@@ -114,7 +114,7 @@ async function initDB() {
   try {
     client = await pool.connect();
     await client.query('BEGIN');
-    
+
     // Create site_settings table
     await client.query(`
       CREATE TABLE IF NOT EXISTS site_settings (
@@ -126,7 +126,8 @@ async function initDB() {
         address TEXT,
         working_hours VARCHAR(255),
         tagline TEXT,
-        background_image TEXT
+        background_image TEXT,
+        theme VARCHAR(50) DEFAULT 'dark'
       );
     `);
 
@@ -139,13 +140,35 @@ async function initDB() {
         location VARCHAR(255),
         bedrooms INTEGER,
         bathrooms NUMERIC,
-        area_sq_ft INTEGER,
+        area_sq_mt INTEGER,
         image_url TEXT,
         description TEXT,
         status VARCHAR(50),
         type VARCHAR(50)
       );
     `);
+
+    // Alter table to add area_sq_mt if it doesn't exist (for existing databases)
+    await client.query(`
+      ALTER TABLE property_units 
+      ADD COLUMN IF NOT EXISTS area_sq_mt INTEGER;
+    `);
+
+    // Migrate data from area_sq_ft if it exists (check catalog first to avoid transaction aborts)
+    const columnCheck = await client.query(`
+      SELECT 1 FROM information_schema.columns 
+      WHERE table_name = 'property_units' AND column_name = 'area_sq_ft'
+    `);
+    if (columnCheck.rowCount && columnCheck.rowCount > 0) {
+      await client.query(`
+        UPDATE property_units 
+        SET area_sq_mt = area_sq_ft 
+        WHERE area_sq_mt IS NULL;
+      `);
+      await client.query(`
+        ALTER TABLE property_units DROP COLUMN IF EXISTS area_sq_ft;
+      `);
+    }
 
     // Create explanatory_videos table
     await client.query(`
@@ -215,6 +238,12 @@ async function initDB() {
     await client.query(`
       ALTER TABLE site_settings 
       ADD COLUMN IF NOT EXISTS admin_passcode VARCHAR(255);
+    `);
+
+    // Alter table to add theme if it doesn't exist
+    await client.query(`
+      ALTER TABLE site_settings 
+      ADD COLUMN IF NOT EXISTS theme VARCHAR(50) DEFAULT 'dark';
     `);
 
     // Initialize admin_passcode for existing rows if they are null
@@ -290,8 +319,8 @@ async function seedDatabase(dbPool: Pool) {
     console.log('Seeding site_settings...');
     const defaultPasscode = process.env.ADMIN_PASSCODE || 'admin123';
     await dbPool.query(`
-      INSERT INTO site_settings (logo_text, title, phone, email, address, working_hours, tagline, background_image, admin_passcode)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+      INSERT INTO site_settings (logo_text, title, phone, email, address, working_hours, tagline, background_image, admin_passcode, theme)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
     `, [
       'AURA REALTY',
       'Aura Luxury Real Estate',
@@ -301,7 +330,8 @@ async function seedDatabase(dbPool: Pool) {
       'Mon - Sat: 9:00 AM - 7:00 PM',
       'Discover Architectural Masterpieces Built Around Your Vision',
       'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1920&q=80',
-      defaultPasscode
+      defaultPasscode,
+      'dark'
     ]);
   }
 
@@ -317,7 +347,7 @@ async function seedDatabase(dbPool: Pool) {
         location: 'Beverly Crest, Los Angeles',
         bedrooms: 5,
         bathrooms: 6,
-        areaSqFt: 6200,
+        areaSqMt: 6200,
         imageUrl: 'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=1000&q=80',
         description: 'A striking architectural statement utilizing dark concrete, steel frame, and expansive glass panels. Features a private infinity pool overlooking the canyon, state-of-the-art automation, and custom Italian finishes throughout.',
         status: 'available',
@@ -330,7 +360,7 @@ async function seedDatabase(dbPool: Pool) {
         location: 'Downtown Core, Los Angeles',
         bedrooms: 3,
         bathrooms: 3.5,
-        areaSqFt: 3100,
+        areaSqMt: 3100,
         imageUrl: 'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1000&q=80',
         description: 'Perched on the 48th floor, this duplex penthouse offers 360-degree skyline views. Wrap-around terraces, soaring 18ft ceilings, private elevator access, and a custom chef kitchen with Gaggenau appliances.',
         status: 'available',
@@ -343,7 +373,7 @@ async function seedDatabase(dbPool: Pool) {
         location: 'Bel Air, Los Angeles',
         bedrooms: 4,
         bathrooms: 5,
-        areaSqFt: 4800,
+        areaSqMt: 4800,
         imageUrl: 'https://images.unsplash.com/photo-1512917774080-9991f1c4c750?auto=format&fit=crop&w=1000&q=80',
         description: 'A seamless blend of indoor-outdoor living. Pocket glass doors open to manicured gardens, outdoor fireplace, and private spa. Exceptional security features and highly private layout.',
         status: 'available',
@@ -356,7 +386,7 @@ async function seedDatabase(dbPool: Pool) {
         location: 'Hancock Park, Los Angeles',
         bedrooms: 3,
         bathrooms: 3,
-        areaSqFt: 2400,
+        areaSqMt: 2400,
         imageUrl: 'https://images.unsplash.com/photo-1600566753190-17f0baa2a6c3?auto=format&fit=crop&w=1000&q=80',
         description: 'Elegant contemporary townhouse in a tree-lined neighborhood. Multi-level floorplan with private rooftop deck, dedicated study room, and secure subterranean private double-car garage.',
         status: 'sold',
@@ -366,9 +396,9 @@ async function seedDatabase(dbPool: Pool) {
 
     for (const u of defaultUnits) {
       await dbPool.query(`
-        INSERT INTO property_units (id, title, price, location, bedrooms, bathrooms, area_sq_ft, image_url, description, status, type)
+        INSERT INTO property_units (id, title, price, location, bedrooms, bathrooms, area_sq_mt, image_url, description, status, type)
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-      `, [u.id, u.title, u.price, u.location, u.bedrooms, u.bathrooms, u.areaSqFt, u.imageUrl, u.description, u.status, u.type]);
+      `, [u.id, u.title, u.price, u.location, u.bedrooms, u.bathrooms, u.areaSqMt, u.imageUrl, u.description, u.status, u.type]);
     }
   }
 
@@ -517,6 +547,7 @@ app.get('/api/db', async (_req, res) => {
         address: siteSettings.address || '',
         workingHours: siteSettings.working_hours || '',
         tagline: siteSettings.tagline || '',
+        theme: siteSettings.theme || 'dark',
       },
       units: propertyUnitsRes.rows.map(row => ({
         id: row.id,
@@ -525,7 +556,7 @@ app.get('/api/db', async (_req, res) => {
         location: row.location,
         bedrooms: row.bedrooms,
         bathrooms: Number(row.bathrooms),
-        areaSqFt: row.area_sq_ft,
+        areaSqMt: row.area_sq_mt,
         imageUrl: row.image_url,
         description: row.description,
         status: row.status,
@@ -584,8 +615,8 @@ app.post('/api/db', async (req, res) => {
     if (parseInt(siteSettingsCount.rows[0].count) === 0) {
       const defaultPasscode = process.env.ADMIN_PASSCODE || 'admin123';
       await client.query(`
-        INSERT INTO site_settings (logo_text, title, phone, email, address, working_hours, tagline, background_image, admin_passcode)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+        INSERT INTO site_settings (logo_text, title, phone, email, address, working_hours, tagline, background_image, admin_passcode, theme)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
       `, [
         db.siteInfo.logoText,
         db.siteInfo.title,
@@ -595,12 +626,13 @@ app.post('/api/db', async (req, res) => {
         db.siteInfo.workingHours,
         db.siteInfo.tagline,
         db.backgroundImage,
-        defaultPasscode
+        defaultPasscode,
+        db.siteInfo.theme || 'dark'
       ]);
     } else {
       await client.query(`
         UPDATE site_settings
-        SET logo_text=$1, title=$2, phone=$3, email=$4, address=$5, working_hours=$6, tagline=$7, background_image=$8
+        SET logo_text=$1, title=$2, phone=$3, email=$4, address=$5, working_hours=$6, tagline=$7, background_image=$8, theme=$9
         WHERE id = (SELECT MIN(id) FROM site_settings)
       `, [
         db.siteInfo.logoText,
@@ -610,7 +642,8 @@ app.post('/api/db', async (req, res) => {
         db.siteInfo.address,
         db.siteInfo.workingHours,
         db.siteInfo.tagline,
-        db.backgroundImage
+        db.backgroundImage,
+        db.siteInfo.theme || 'dark'
       ]);
     }
 
@@ -619,9 +652,9 @@ app.post('/api/db', async (req, res) => {
     if (db.units && Array.isArray(db.units)) {
       for (const u of db.units) {
         await client.query(`
-          INSERT INTO property_units (id, title, price, location, bedrooms, bathrooms, area_sq_ft, image_url, description, status, type)
+          INSERT INTO property_units (id, title, price, location, bedrooms, bathrooms, area_sq_mt, image_url, description, status, type)
           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-        `, [u.id, u.title, u.price, u.location, u.bedrooms, u.bathrooms, u.areaSqFt, u.imageUrl, u.description, u.status, u.type]);
+        `, [u.id, u.title, u.price, u.location, u.bedrooms, u.bathrooms, u.areaSqMt, u.imageUrl, u.description, u.status, u.type]);
       }
     }
 
@@ -714,7 +747,7 @@ app.post('/api/db', async (req, res) => {
 app.post('/api/admin/login', async (req, res) => {
   const { passcode } = req.body;
   let currentPasscode = process.env.ADMIN_PASSCODE || 'admin123';
-  
+
   try {
     const siteSettingsRes = await pool.query('SELECT admin_passcode FROM site_settings ORDER BY id ASC LIMIT 1');
     if (siteSettingsRes.rows.length > 0 && siteSettingsRes.rows[0].admin_passcode) {
@@ -734,7 +767,7 @@ app.post('/api/admin/login', async (req, res) => {
 app.post('/api/admin/change-password', async (req, res) => {
   const { currentPasscode, newPasscode } = req.body;
   let storedPasscode = process.env.ADMIN_PASSCODE || 'admin123';
-  
+
   try {
     const siteSettingsRes = await pool.query('SELECT admin_passcode FROM site_settings ORDER BY id ASC LIMIT 1');
     if (siteSettingsRes.rows.length > 0 && siteSettingsRes.rows[0].admin_passcode) {
@@ -743,11 +776,11 @@ app.post('/api/admin/change-password', async (req, res) => {
   } catch (err) {
     console.error('Error reading passcode from DB:', err);
   }
-  
+
   if (currentPasscode !== storedPasscode) {
     return res.status(400).json({ success: false, error: 'Current passcode is incorrect.' });
   }
-  
+
   if (!newPasscode || newPasscode.trim().length < 4) {
     return res.status(400).json({ success: false, error: 'New passcode must be at least 4 characters long.' });
   }
@@ -755,12 +788,12 @@ app.post('/api/admin/change-password', async (req, res) => {
   try {
     // 1. Update in database (updating all rows to make sure they are in sync)
     const result = await pool.query('UPDATE site_settings SET admin_passcode = $1', [newPasscode]);
-    
+
     // 2. If no rows were updated (e.g. table is empty), insert one
     if (result.rowCount === 0) {
       await pool.query('INSERT INTO site_settings (admin_passcode) VALUES ($1)', [newPasscode]);
     }
-    
+
     // 3. Also update in .env and in-memory for dev fallback (safely catch error if filesystem is read-only)
     try {
       updatePasscodeInEnv(newPasscode);
@@ -769,13 +802,60 @@ app.post('/api/admin/change-password', async (req, res) => {
       // Ensure in-memory is updated even if file write fails
       process.env.ADMIN_PASSCODE = newPasscode;
     }
-    
+
     res.json({ success: true });
   } catch (err) {
     console.error('Error updating passcode:', err);
     res.status(500).json({ success: false, error: 'Failed to update passcode.' });
   }
 });
+
+// Helper to validate WhatsApp number using wavalidator.com
+async function validateWhatsAppNumber(phone: string): Promise<{ valid: boolean; error?: string }> {
+  const apiKey = process.env.WAVALIDATOR_API_KEY;
+  if (!apiKey) {
+    console.warn('WAVALIDATOR_API_KEY is not configured in .env.');
+    return { valid: false, error: 'WhatsApp validation is currently unavailable (missing API key).' };
+  }
+
+  // format: digits only (no spaces, no +, no leading zeros)
+  const sanitizedPhone = phone.replace(/\D/g, '').replace(/^0+/, '');
+
+  if (!sanitizedPhone) {
+    return { valid: false, error: 'Phone number format is invalid.' };
+  }
+
+  try {
+    const response = await fetch('https://wavalidator.com/api/v1/validate/', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${apiKey}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        phone_number: sanitizedPhone
+      })
+    });
+
+    if (!response.ok) {
+      console.error(`wavalidator API responded with status ${response.status}`);
+      return { valid: false, error: 'WhatsApp validation service responded with an error.' };
+    }
+
+    const result = await response.json() as any;
+    
+    if (result && result.status === 'valid') {
+      console.log('✓ Number has WhatsApp!');
+      return { valid: true };
+    } else {
+      console.log('✗ Number does not have WhatsApp');
+      return { valid: false, error: 'This number is not a current whatsapp number' };
+    }
+  } catch (err: any) {
+    console.error('Error during wavalidator API request:', err);
+    return { valid: false, error: `Could not complete WhatsApp validation: ${err.message || err}` };
+  }
+}
 
 // Inquiry APIs
 app.get('/api/inquiries', async (_req, res) => {
@@ -810,10 +890,18 @@ app.post('/api/inquiries', async (req, res) => {
     customerName,
     customerEmail,
     customerPhone,
-    customerMessage
+    customerMessage,
+    hasWhatsApp
   } = req.body;
 
   try {
+    if (hasWhatsApp) {
+      const validationResult = await validateWhatsAppNumber(customerPhone);
+      if (!validationResult.valid) {
+        return res.status(400).json({ success: false, error: validationResult.error || 'This number is not a current whatsapp number' });
+      }
+    }
+
     const result = await pool.query(`
       INSERT INTO inquiries (
         property_id,
