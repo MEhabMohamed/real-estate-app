@@ -6,7 +6,6 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
-development_history.md
 
 node_modules
 dist
@@ -28,6 +27,7 @@ dist-ssr
 .env
 .env.local
 .env.*.local
+.env.example
 
 # BMad AI Agent Workflows and Output
 _bmad/
@@ -36,3 +36,4 @@ _bmad-output/
 
 # Developer utility scripts
 scripts/
+development_history.md

@@ -406,8 +406,9 @@ body {
   background: var(--text-muted) !important;
 }
 
-/* Mobile menu toggle */
-.theme-light button.text-\[\#f8fafc\] {
+/* Mobile menu toggle & dropdown links */
+.theme-light button.text-\[\#f8fafc\],
+.theme-light a.text-\[\#f8fafc\] {
   color: var(--text-primary) !important;
 }
 

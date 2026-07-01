@@ -1,6 +1,6 @@
 import express from 'express';
 import cors from 'cors';
-import { Pool } from 'pg';
+import { Pool, type PoolConfig } from 'pg';
 import dotenv from 'dotenv';
 import fs from 'fs';
 import path from 'path';
@@ -14,7 +14,7 @@ app.use(express.json());
 const PORT = process.env.PORT || 5000;
 
 // Setup pool config
-const dbConfig: any = {
+const dbConfig: PoolConfig = {
   user: process.env.DB_USER || 'postgres',
   password: process.env.DB_PASSWORD || 'postgres',
   database: process.env.DB_NAME || 'real_estate_db',
@@ -96,10 +96,10 @@ async function initDB() {
         await adminPool.query(`CREATE DATABASE ${targetDb}`);
         console.log(`Database "${targetDb}" created successfully.`);
       }
-    } catch (err: any) {
-      console.error('Error ensuring database exists:', err.message || err);
-      dbConnectionError = err.message || String(err);
+    } catch (err: unknown) {
+      dbConnectionError = err instanceof Error ? err.message : String(err);
       dbConnected = false;
+      console.error('Error ensuring database exists:', dbConnectionError);
       return false;
     } finally {
       await adminPool.end();
@@ -293,7 +293,7 @@ async function initDB() {
     dbConnected = true;
     return true;
 
-  } catch (err: any) {
+  } catch (err: unknown) {
     if (client) {
       try {
         await client.query('ROLLBACK');
@@ -301,9 +301,9 @@ async function initDB() {
         console.error('Error rolling back:', rollbackErr);
       }
     }
-    console.error('Failed to initialize database schema:', err.message || err);
-    dbConnectionError = err.message || String(err);
+    dbConnectionError = err instanceof Error ? err.message : String(err);
     dbConnected = false;
+    console.error('Error ensuring database exists:', dbConnectionError);
     return false;
   } finally {
     if (client) {
@@ -594,9 +594,9 @@ app.get('/api/db', async (_req, res) => {
     };
 
     res.json(dbResponse);
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('Error fetching database:', err);
-    res.status(500).json({ error: 'Internal server error', details: err.message });
+    res.status(500).json({ error: 'Internal server error', details: err instanceof Error ? err.message : String(err) });
   }
 });
 
@@ -843,7 +843,7 @@ async function validateWhatsAppNumber(phone: string): Promise<{ valid: boolean; 
     }
 
     const result = await response.json() as any;
-    
+
     if (result && result.status === 'valid') {
       console.log('✓ Number has WhatsApp!');
       return { valid: true };
