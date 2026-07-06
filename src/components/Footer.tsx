@@ -53,7 +53,7 @@ export const Footer: React.FC<FooterProps> = ({ siteInfo, onNavigate }) => {
         {/* Bottom row */}
         <div className="flex flex-col sm:flex-row justify-between items-center pt-8 border-t border-white/5 mt-10 gap-5 text-center sm:text-left">
           <p className="text-xs md:text-sm text-slate-500">
-            For more information, visit our <a href="https://selena-development.com/home" target="_blank" className="text-[#10b981]">website</a>
+            For more information, visit our <a href="https://www.southparkstudios.com" target="_blank" className="text-[#10b981]">website</a>
           </p>
           <div className="flex items-center gap-3">
             <a
