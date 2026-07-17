@@ -8,6 +8,13 @@ export interface SiteInfo {
   workingHours: string;
   tagline: string;
   theme?: string;
+  websiteLink?: string;
+  shadowColor?: string;
+  logoGradientStart?: string;
+  logoGradientEnd?: string;
+  recoveryEmail?: string;
+  recoveryWhatsapp?: string;
+  recoveryPhone?: string;
 }
 
 export interface PropertyUnit {

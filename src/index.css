@@ -372,7 +372,7 @@ body {
 
 /* Make headers logo text readable */
 .theme-light header .bg-clip-text {
-  background-image: linear-gradient(to right, var(--accent-primary), var(--accent-gold)) !important;
+  background-image: linear-gradient(to right, var(--logo-gradient-start, var(--accent-primary)), var(--logo-gradient-end, var(--accent-gold))) !important;
 }
 
 /* Primary buttons and Danger buttons should have white text in light mode */
@@ -442,11 +442,11 @@ body {
   background: #768da3 !important;
 }
 
-/* Light mode section headers on #768da3 background: black text with #e70b68 shadow */
+/* Light mode section headers on #768da3 background: black text with custom shadow */
 .theme-light .bg-gradient-to-b .mb-16 h2,
 .theme-light .bg-gradient-to-b .mb-16 p {
   color: #000000 !important;
-  text-shadow: 0 2px 4px #e70b68 !important;
+  text-shadow: 0 2px 4px var(--font-shadow-color, #fbbf24) !important;
 }
 
 /* Theme toggle button styles */
@@ -469,18 +469,18 @@ body {
   background: rgba(0, 0, 0, 0.03) !important;
 }
 
-/* Hero section elements in light mode: black with #e70b68 shadow */
+/* Hero section elements in light mode: black with custom shadow */
 .theme-light .hero-title,
 .theme-light .hero-tagline,
 .theme-light .hero-explore,
 .theme-light .hero-explore * {
   background-image: none !important;
   color: #000000 !important;
-  text-shadow: 0 2px 4px #e70b68 !important;
+  text-shadow: 0 2px 4px var(--font-shadow-color, #fbbf24) !important;
   filter: none !important;
 }
 
-/* Hero section elements in dark mode: white with #e70b68 shadow */
+/* Hero section elements in dark mode: white with custom shadow */
 .theme-dark .hero-title,
 .theme-dark .hero-tagline,
 .theme-dark .hero-explore,
@@ -490,7 +490,7 @@ body {
 :root:not(.theme-light) .hero-explore,
 :root:not(.theme-light) .hero-explore * {
   color: #ffffff !important;
-  text-shadow: 0 2px 8px #e70b68 !important;
+  text-shadow: 0 2px 8px var(--font-shadow-color, #fbbf24) !important;
 }
 
 /* Glass heart path styling */
@@ -508,5 +508,14 @@ body {
 section .mb-16 h2,
 section .mb-16 p,
 section .mb-16 span {
-  text-shadow: 0 2px 8px #e70b68 !important;
+  text-shadow: 0 2px 8px var(--font-shadow-color, #fbbf24) !important;
+}
+
+/* Hide scrollbar helper classes */
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }

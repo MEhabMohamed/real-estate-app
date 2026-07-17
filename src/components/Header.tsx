@@ -44,7 +44,16 @@ export const Header: React.FC<HeaderProps> = ({
       <div className="max-w-[1280px] mx-auto px-6 flex items-center justify-between">
         <div className="flex items-center gap-3 cursor-pointer" onClick={() => onNavigate('/')}>
           <Building2 size={28} className="text-[#10b981]" />
-          <span className="text-2xl font-extrabold tracking-widest bg-gradient-to-r from-white to-slate-400 bg-clip-text text-transparent">{siteInfo.logoText}</span>
+          <span 
+            className="text-2xl font-extrabold tracking-widest bg-clip-text text-transparent"
+            style={{
+              backgroundImage: `linear-gradient(to right, ${siteInfo.logoGradientStart || (theme === 'light' ? 'var(--accent-primary)' : '#ffffff')}, ${siteInfo.logoGradientEnd || (theme === 'light' ? 'var(--accent-gold)' : '#94a3b8')})`,
+              WebkitBackgroundClip: 'text',
+              WebkitTextFillColor: 'transparent',
+            }}
+          >
+            {siteInfo.logoText}
+          </span>
         </div>
 
         {/* Desktop Navigation */}

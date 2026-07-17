@@ -118,9 +118,9 @@ function App() {
       })
       .catch((err) => {
         console.error('Error fetching database:', err);
-        setDbError({ 
-          message: 'Network error connecting to the API server.', 
-          details: err.message || String(err) 
+        setDbError({
+          message: 'Network error connecting to the API server.',
+          details: err.message || String(err)
         });
       });
   }, []);
@@ -138,6 +138,20 @@ function App() {
     document.documentElement.className = themeClass;
     localStorage.setItem('site_theme', theme);
   }, [theme]);
+
+  // Sync custom design tokens (font shadow color, logo gradient start & end) with document root
+  useEffect(() => {
+    const root = document.documentElement;
+    if (db.siteInfo) {
+      const shadowColor = db.siteInfo.shadowColor || '#fbbf24';
+      const logoStart = db.siteInfo.logoGradientStart || '#ffffff';
+      const logoEnd = db.siteInfo.logoGradientEnd || '#94a3b8';
+
+      root.style.setProperty('--font-shadow-color', shadowColor);
+      root.style.setProperty('--logo-gradient-start', logoStart);
+      root.style.setProperty('--logo-gradient-end', logoEnd);
+    }
+  }, [db.siteInfo.shadowColor, db.siteInfo.logoGradientStart, db.siteInfo.logoGradientEnd]);
 
   // Listen to system preference changes if no manual override is saved
   useEffect(() => {
@@ -233,8 +247,8 @@ function App() {
             </ol>
           </div>
 
-          <button 
-            onClick={() => window.location.reload()} 
+          <button
+            onClick={() => window.location.reload()}
             className="w-full py-3 btn btn-primary mt-2"
           >
             Retry Connection
@@ -262,40 +276,40 @@ function App() {
       {isHome ? (
         <main className="flex-grow">
           <ScrollAnimatedSection id="hero">
-            <Hero 
-              siteInfo={db.siteInfo} 
-              backgroundImage={db.backgroundImage} 
+            <Hero
+              siteInfo={db.siteInfo}
+              backgroundImage={db.backgroundImage}
               theme={theme}
             />
           </ScrollAnimatedSection>
-          
+
           <ScrollAnimatedSection id="units">
-            <UnitsGrid 
-              units={db.units} 
+            <UnitsGrid
+              units={db.units}
               siteInfo={db.siteInfo}
             />
           </ScrollAnimatedSection>
-          
+
           <ScrollAnimatedSection id="videos">
-            <VideoShowcase 
-              videos={db.videos} 
+            <VideoShowcase
+              videos={db.videos}
             />
           </ScrollAnimatedSection>
-          
+
           <ScrollAnimatedSection id="agent">
-            <RepPortfolio 
-              portfolio={db.repPortfolio} 
+            <RepPortfolio
+              portfolio={db.repPortfolio}
             />
           </ScrollAnimatedSection>
-          
+
           <ScrollAnimatedSection id="developer">
-            <DeveloperBenefits 
-              developerInfo={db.developerInfo} 
+            <DeveloperBenefits
+              developerInfo={db.developerInfo}
             />
           </ScrollAnimatedSection>
-          
+
           <ScrollAnimatedSection id="contact">
-            <Footer 
+            <Footer
               siteInfo={db.siteInfo}
               onNavigate={navigate}
             />

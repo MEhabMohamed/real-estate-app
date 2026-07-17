@@ -28,7 +28,8 @@ import {
   Eye,
   EyeOff,
   Inbox,
-  Mail
+  Mail,
+  ShieldAlert
 } from 'lucide-react';
 
 interface AdminPanelProps {
@@ -57,7 +58,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [passcode, setPasscode] = useState('');
   const [showLoginPasscode, setShowLoginPasscode] = useState(false);
   const [loginError, setLoginError] = useState('');
-  const [activeTab, setActiveTab] = useState<'background' | 'units' | 'videos' | 'rep' | 'developer' | 'site' | 'security' | 'inbox'>('units');
+  const [activeTab, setActiveTab] = useState<'background' | 'units' | 'videos' | 'rep' | 'developer' | 'site' | 'security' | 'inbox' | 'recovery'>('units');
   const [inquiries, setInquiries] = useState<Inquiry[]>([]);
   const [inquiriesLoading, setInquiriesLoading] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
@@ -78,6 +79,26 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [showConfirmPasscode, setShowConfirmPasscode] = useState(false);
   const [passcodeError, setPasscodeError] = useState('');
   const [passcodeSuccess, setPasscodeSuccess] = useState('');
+
+  // Passcode Recovery States
+  const [recoveryView, setRecoveryView] = useState<'login' | 'forgot' | 'email_simulated' | 'reset_form'>('login');
+  const [recoveryEmailSimulated, setRecoveryEmailSimulated] = useState('');
+  const [resetTokenVal, setResetTokenVal] = useState('');
+  const [recoveryError, setRecoveryError] = useState('');
+  const [recoverySuccess, setRecoverySuccess] = useState('');
+  const [requestLoading, setRequestLoading] = useState(false);
+  const [token, setToken] = useState('');
+  const [verifyingToken, setVerifyingToken] = useState(false);
+
+  // Sync form states once when the database completes its initial fetch
+  useEffect(() => {
+    if (db && db.siteInfo && db.siteInfo.title !== 'Loading...') {
+      setBgUrl(db.backgroundImage);
+      setSiteInfo({ ...db.siteInfo });
+      setRepPortfolio({ ...db.repPortfolio });
+      setDeveloperInfo({ ...db.developerInfo });
+    }
+  }, [db]);
 
   // Unit addition form
   const [newUnit, setNewUnit] = useState<Omit<PropertyUnit, 'id'>>({
@@ -153,6 +174,110 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   };
 
   const unreadCount = inquiries.filter(inq => !inq.isRead).length;
+
+  // Passcode Recovery effects & actions
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const resetToken = params.get('resetToken');
+    if (resetToken) {
+      setToken(resetToken);
+      setVerifyingToken(true);
+      setRecoveryView('reset_form');
+      
+      // verify token with server
+      fetch('/api/admin/verify-reset-token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: resetToken })
+      })
+      .then(res => res.json())
+      .then(data => {
+        setVerifyingToken(false);
+        if (!data.valid) {
+          setRecoveryError(data.error || 'The reset link is invalid or has expired.');
+          setRecoveryView('login');
+          // Clear query params
+          window.history.replaceState(null, '', window.location.pathname);
+        }
+      })
+      .catch(err => {
+        console.error('Verify token error:', err);
+        setVerifyingToken(false);
+        setRecoveryError('Failed to verify recovery link token.');
+        setRecoveryView('login');
+      });
+    }
+  }, []);
+
+  const handleRequestReset = async (method: 'email') => {
+    setRequestLoading(true);
+    setRecoveryError('');
+    setRecoverySuccess('');
+    try {
+      const res = await fetch('/api/admin/request-reset', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ method })
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        if (data.simulatedEmailBody) {
+          setRecoveryEmailSimulated(data.simulatedEmailBody);
+          setResetTokenVal(data.resetUrl);
+          setRecoveryView('email_simulated');
+        } else {
+          setRecoverySuccess(`A passcode reset link (valid for 15 minutes) has been sent to your recovery email via email. Please wait at least 60 seconds before requesting another link.`);
+        }
+      } else {
+        setRecoveryError(data.error || 'Failed to request passcode reset.');
+      }
+    } catch (err) {
+      console.error('Request reset error:', err);
+      setRecoveryError('Network error requesting passcode reset.');
+    } finally {
+      setRequestLoading(false);
+    }
+  };
+
+  const handleResetPassword = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setRecoveryError('');
+    setRecoverySuccess('');
+
+    if (newPasscode !== confirmPasscode) {
+      setRecoveryError('Passcodes do not match.');
+      return;
+    }
+    if (newPasscode.trim().length < 4) {
+      setRecoveryError('Passcode must be at least 4 characters.');
+      return;
+    }
+
+    try {
+      const res = await fetch('/api/admin/reset-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token, newPasscode })
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setRecoverySuccess('Passcode reset successfully! Redirecting...');
+        setTimeout(() => {
+          window.history.replaceState(null, '', window.location.pathname);
+          setRecoveryView('login');
+          setRecoverySuccess('');
+          setNewPasscode('');
+          setConfirmPasscode('');
+          setToken('');
+        }, 2000);
+      } else {
+        setRecoveryError(data.error || 'Failed to reset passcode.');
+      }
+    } catch (err) {
+      console.error('Reset password error:', err);
+      setRecoveryError('Network error resetting passcode.');
+    }
+  };
 
   const handleLogin = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -360,43 +485,206 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   if (!isAdmin) {
     return (
       <div className="py-32 px-6 flex items-center justify-center min-h-[80vh]">
-        <div className="w-full max-w-[420px] rounded-[24px] p-10 border border-white/8 glass-panel animate-fade-in">
-          <div className="flex flex-col items-center text-center mb-8 gap-3">
-            <Key size={32} className="text-[#10b981]" />
-            <h2 className="text-2xl text-white font-serif">Agent Authentication</h2>
-            <p className="text-sm text-slate-400 leading-relaxed">Access the database workspace to manage residences, backgrounds, and content.</p>
-          </div>
-
-          <form onSubmit={handleLogin} className="flex flex-col gap-4">
-            <div className="form-group">
-              <label className="form-label">Passcode</label>
-              <div className="relative flex items-center">
-                <input
-                  type={showLoginPasscode ? "text" : "password"}
-                  placeholder="Enter passcode"
-                  value={passcode}
-                  onChange={(e) => setPasscode(e.target.value)}
-                  className="form-control pr-10"
-                  required
-                  autoFocus
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowLoginPasscode(!showLoginPasscode)}
-                  className="absolute right-3 bg-transparent border-none text-slate-400 hover:text-slate-200 transition-colors p-1 flex items-center justify-center cursor-pointer"
-                >
-                  {showLoginPasscode ? <EyeOff size={16} /> : <Eye size={16} />}
-                </button>
-              </div>
+        {/* Login/Authentication View */}
+        {recoveryView === 'login' && (
+          <div className="w-full max-w-[420px] rounded-[24px] p-10 border border-white/8 glass-panel animate-fade-in">
+            <div className="flex flex-col items-center text-center mb-8 gap-3">
+              <Key size={32} className="text-[#10b981]" />
+              <h2 className="text-2xl text-white font-serif">Agent Authentication</h2>
+              <p className="text-sm text-slate-400 leading-relaxed">Access the database workspace to manage residences, backgrounds, and content.</p>
             </div>
 
-            {loginError && <p className="text-[#ef4444] text-xs font-semibold text-center mb-4">{loginError}</p>}
+            <form onSubmit={handleLogin} className="flex flex-col gap-4">
+              <div className="form-group">
+                <label className="form-label">Passcode</label>
+                <div className="relative flex items-center">
+                  <input
+                    type={showLoginPasscode ? "text" : "password"}
+                    placeholder="Enter passcode"
+                    value={passcode}
+                    onChange={(e) => setPasscode(e.target.value)}
+                    className="form-control pr-10 w-full"
+                    required
+                    autoFocus
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowLoginPasscode(!showLoginPasscode)}
+                    className="absolute right-3 bg-transparent border-none text-slate-400 hover:text-slate-200 transition-colors p-1 flex items-center justify-center cursor-pointer"
+                  >
+                    {showLoginPasscode ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
+                {recoveryError && <p className="text-[#ef4444] text-xs font-semibold text-center mt-2">{recoveryError}</p>}
+                <div className="flex justify-end mt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRecoveryView('forgot');
+                      setRecoveryError('');
+                      setRecoverySuccess('');
+                    }}
+                    className="text-xs text-[#10b981] hover:text-[#059669] bg-transparent border-none cursor-pointer font-medium transition-colors"
+                  >
+                    Forgot Passcode?
+                  </button>
+                </div>
+              </div>
 
-            <button type="submit" className="btn btn-primary w-full">
-              Verify & Enter Workspace
+              {loginError && <p className="text-[#ef4444] text-xs font-semibold text-center mb-4">{loginError}</p>}
+
+              <button type="submit" className="btn btn-primary w-full">
+                Verify & Enter Workspace
+              </button>
+            </form>
+          </div>
+        )}
+
+        {/* Forgot Passcode Recovery Options View */}
+        {recoveryView === 'forgot' && (
+          <div className="w-full max-w-[420px] rounded-[24px] p-10 border border-white/8 glass-panel animate-fade-in">
+            <div className="flex flex-col items-center text-center mb-8 gap-3">
+              <ShieldAlert size={32} className="text-[#10b981]" />
+              <h2 className="text-2xl text-white font-serif">Recover Passcode</h2>
+              <p className="text-sm text-slate-400 leading-relaxed">Choose a recovery option below to reset your workspace access passcode.</p>
+            </div>
+
+            <div className="flex flex-col gap-4">
+              <button
+                type="button"
+                onClick={() => handleRequestReset('email')}
+                disabled={requestLoading}
+                className="btn btn-secondary w-full py-3 flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Mail size={16} />
+                <span>Reset via Recovery Email</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setRecoveryView('login');
+                  setRecoveryError('');
+                  setRecoverySuccess('');
+                }}
+                className="btn btn-secondary w-full py-2 cursor-pointer mt-4"
+              >
+                Back to Sign In
+              </button>
+
+              {recoveryError && <p className="text-[#ef4444] text-xs font-semibold text-center mt-4">{recoveryError}</p>}
+              {recoverySuccess && <p className="text-[#10b981] text-xs font-semibold text-center mt-4">{recoverySuccess}</p>}
+            </div>
+          </div>
+        )}
+
+        {/* Simulated Email Modal Inbox View */}
+        {recoveryView === 'email_simulated' && (
+          <div className="w-full max-w-[550px] rounded-[24px] p-10 border border-white/8 glass-panel animate-fade-in flex flex-col gap-5">
+            <div className="flex flex-col items-center text-center gap-3">
+              <Mail size={32} className="text-[#10b981] animate-bounce" />
+              <h2 className="text-2xl text-white font-serif">Simulated Email Inbox</h2>
+              <p className="text-sm text-slate-400">Since this is a local environment, we have intercepted the reset email and logged it to the console. You can click the recovery link below to reset your passcode:</p>
+            </div>
+
+            <div className="bg-black/35 p-4 rounded-xl border border-white/5 font-mono text-[11px] text-slate-300 overflow-x-auto max-h-56 leading-relaxed">
+              <pre>{recoveryEmailSimulated}</pre>
+            </div>
+
+            <a 
+              href={resetTokenVal} 
+              onClick={(e) => {
+                e.preventDefault();
+                const url = new URL(resetTokenVal);
+                const tkn = url.searchParams.get('resetToken');
+                if (tkn) {
+                  setToken(tkn);
+                  setRecoveryView('reset_form');
+                }
+              }}
+              className="btn btn-primary text-center py-3 text-sm no-underline hover:translate-y-[-2px] transition-transform text-white"
+            >
+              Go to Reset Passcode Form
+            </a>
+
+            <button
+              onClick={() => {
+                setRecoveryView('login');
+                setRecoveryEmailSimulated('');
+                setResetTokenVal('');
+              }}
+              className="btn btn-secondary py-2"
+            >
+              Back to Sign In
             </button>
-          </form>
-        </div>
+          </div>
+        )}
+
+        {/* Define New Passcode Reset Form View */}
+        {recoveryView === 'reset_form' && (
+          <div className="w-full max-w-[420px] rounded-[24px] p-10 border border-white/8 glass-panel animate-fade-in">
+            <div className="flex flex-col items-center text-center mb-8 gap-3">
+              <Key size={32} className="text-[#10b981]" />
+              <h2 className="text-2xl text-white font-serif">Define New Passcode</h2>
+              <p className="text-sm text-slate-400 leading-relaxed">Enter your new workspace security passcode (minimum 4 characters).</p>
+            </div>
+
+            {verifyingToken ? (
+              <div className="text-center py-6 text-slate-400">Verifying recovery token...</div>
+            ) : (
+              <form onSubmit={handleResetPassword} className="flex flex-col gap-4">
+                <div className="form-group">
+                  <label className="form-label">New Passcode</label>
+                  <div className="relative flex items-center">
+                    <input
+                      type={showNewPasscode ? "text" : "password"}
+                      placeholder="Enter new passcode"
+                      value={newPasscode}
+                      onChange={(e) => setNewPasscode(e.target.value)}
+                      className="form-control pr-10 w-full"
+                      required
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowNewPasscode(!showNewPasscode)}
+                      className="absolute right-3 bg-transparent border-none text-slate-400 hover:text-slate-200 transition-colors p-1 flex items-center justify-center cursor-pointer"
+                    >
+                      {showNewPasscode ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label">Confirm New Passcode</label>
+                  <div className="relative flex items-center">
+                    <input
+                      type={showConfirmPasscode ? "text" : "password"}
+                      placeholder="Confirm new passcode"
+                      value={confirmPasscode}
+                      onChange={(e) => setConfirmPasscode(e.target.value)}
+                      className="form-control pr-10 w-full"
+                      required
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirmPasscode(!showConfirmPasscode)}
+                      className="absolute right-3 bg-transparent border-none text-slate-400 hover:text-slate-200 transition-colors p-1 flex items-center justify-center cursor-pointer"
+                    >
+                      {showConfirmPasscode ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
+                </div>
+
+                {recoveryError && <p className="text-[#ef4444] text-xs font-semibold text-center mb-2">{recoveryError}</p>}
+                {recoverySuccess && <p className="text-[#10b981] text-xs font-semibold text-center mb-2">{recoverySuccess}</p>}
+
+                <button type="submit" className="btn btn-primary w-full py-3 flex items-center justify-center gap-2">
+                  <span>Save New Passcode & Login</span>
+                </button>
+              </form>
+            )}
+          </div>
+        )}
       </div>
     );
   }
@@ -406,20 +694,20 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       <div className="container mx-auto px-6 flex flex-col gap-8">
 
         {/* Workspace Header */}
-        <div className="p-6 md:p-8 rounded-[24px] flex flex-col md:flex-row justify-between items-center gap-5 border border-white/8 glass-panel">
-          <div>
-            <h1 className="text-3xl text-white font-serif mb-1">Brokerage Workspace</h1>
+        <div className="p-6 md:p-8 rounded-[24px] flex flex-col md:flex-row justify-between items-center gap-5 border border-white/8 glass-panel text-center md:text-left">
+          <div className="flex flex-col items-center md:items-start">
+            <h1 className="text-2xl md:text-3xl text-white font-serif mb-1">Brokerage Workspace</h1>
             <p className="text-sm text-slate-400">Manage available property listings, client assets, and media channels.</p>
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex flex-col sm:flex-row items-center gap-4 w-full md:w-auto justify-center md:justify-end">
             {saveSuccess && (
-              <div className="flex items-center gap-2 bg-[#10b981]/10 border border-[#10b981] text-[#10b981] px-4 py-2 rounded-xl text-xs font-semibold animate-fade-in">
+              <div className="flex items-center justify-center gap-2 bg-[#10b981]/10 border border-[#10b981] text-[#10b981] px-4 py-2 rounded-xl text-xs font-semibold animate-fade-in w-full sm:w-auto">
                 <Check size={16} />
                 <span>Changes Synced Globally</span>
               </div>
             )}
-            <button onClick={onLogout} className="btn btn-secondary flex items-center gap-2 px-4 py-2 text-sm">
+            <button onClick={onLogout} className="btn btn-secondary flex items-center justify-center gap-2 px-4 py-2 text-sm w-full sm:w-auto">
               <LogOut size={16} />
               <span>Logout Workspace</span>
             </button>
@@ -430,10 +718,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-[260px_1fr] gap-8">
 
           {/* Tab Sidebar */}
-          <div className="rounded-[24px] p-5 flex flex-col gap-2 h-fit border border-white/8 glass-panel">
+          <div className="rounded-[24px] p-5 flex flex-row lg:flex-col gap-2 h-fit border border-white/8 glass-panel overflow-x-auto scrollbar-none">
             <button
               onClick={() => setActiveTab('units')}
-              className={`w-full px-4 py-3 rounded-xl bg-transparent border-none text-slate-400 cursor-pointer flex items-center gap-3 text-sm font-medium text-left transition-all duration-200 ${activeTab === 'units' ? 'bg-[#10b981]/10 text-[#10b981] font-semibold' : ''
+              className={`flex-shrink-0 lg:w-full px-4 py-3 rounded-xl bg-transparent border-none text-slate-400 cursor-pointer flex items-center gap-3 text-sm font-medium text-left transition-all duration-200 ${activeTab === 'units' ? 'bg-[#10b981]/10 text-[#10b981] font-semibold' : ''
                 }`}
             >
               <Building size={18} />
@@ -442,7 +730,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
             <button
               onClick={() => setActiveTab('background')}
-              className={`w-full px-4 py-3 rounded-xl bg-transparent border-none text-slate-400 cursor-pointer flex items-center gap-3 text-sm font-medium text-left transition-all duration-200 ${activeTab === 'background' ? 'bg-[#10b981]/10 text-[#10b981] font-semibold' : ''
+              className={`flex-shrink-0 lg:w-full px-4 py-3 rounded-xl bg-transparent border-none text-slate-400 cursor-pointer flex items-center gap-3 text-sm font-medium text-left transition-all duration-200 ${activeTab === 'background' ? 'bg-[#10b981]/10 text-[#10b981] font-semibold' : ''
                 }`}
             >
               <Image size={18} />
@@ -451,7 +739,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
             <button
               onClick={() => setActiveTab('videos')}
-              className={`w-full px-4 py-3 rounded-xl bg-transparent border-none text-slate-400 cursor-pointer flex items-center gap-3 text-sm font-medium text-left transition-all duration-200 ${activeTab === 'videos' ? 'bg-[#10b981]/10 text-[#10b981] font-semibold' : ''
+              className={`flex-shrink-0 lg:w-full px-4 py-3 rounded-xl bg-transparent border-none text-slate-400 cursor-pointer flex items-center gap-3 text-sm font-medium text-left transition-all duration-200 ${activeTab === 'videos' ? 'bg-[#10b981]/10 text-[#10b981] font-semibold' : ''
                 }`}
             >
               <Video size={18} />
@@ -460,7 +748,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
             <button
               onClick={() => setActiveTab('rep')}
-              className={`w-full px-4 py-3 rounded-xl bg-transparent border-none text-slate-400 cursor-pointer flex items-center gap-3 text-sm font-medium text-left transition-all duration-200 ${activeTab === 'rep' ? 'bg-[#10b981]/10 text-[#10b981] font-semibold' : ''
+              className={`flex-shrink-0 lg:w-full px-4 py-3 rounded-xl bg-transparent border-none text-slate-400 cursor-pointer flex items-center gap-3 text-sm font-medium text-left transition-all duration-200 ${activeTab === 'rep' ? 'bg-[#10b981]/10 text-[#10b981] font-semibold' : ''
                 }`}
             >
               <User size={18} />
@@ -469,7 +757,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
             <button
               onClick={() => setActiveTab('developer')}
-              className={`w-full px-4 py-3 rounded-xl bg-transparent border-none text-slate-400 cursor-pointer flex items-center gap-3 text-sm font-medium text-left transition-all duration-200 ${activeTab === 'developer' ? 'bg-[#10b981]/10 text-[#10b981] font-semibold' : ''
+              className={`flex-shrink-0 lg:w-full px-4 py-3 rounded-xl bg-transparent border-none text-slate-400 cursor-pointer flex items-center gap-3 text-sm font-medium text-left transition-all duration-200 ${activeTab === 'developer' ? 'bg-[#10b981]/10 text-[#10b981] font-semibold' : ''
                 }`}
             >
               <Briefcase size={18} />
@@ -478,7 +766,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
             <button
               onClick={() => setActiveTab('site')}
-              className={`w-full px-4 py-3 rounded-xl bg-transparent border-none text-slate-400 cursor-pointer flex items-center gap-3 text-sm font-medium text-left transition-all duration-200 ${activeTab === 'site' ? 'bg-[#10b981]/10 text-[#10b981] font-semibold' : ''
+              className={`flex-shrink-0 lg:w-full px-4 py-3 rounded-xl bg-transparent border-none text-slate-400 cursor-pointer flex items-center gap-3 text-sm font-medium text-left transition-all duration-200 ${activeTab === 'site' ? 'bg-[#10b981]/10 text-[#10b981] font-semibold' : ''
                 }`}
             >
               <Settings size={18} />
@@ -487,7 +775,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
             <button
               onClick={() => setActiveTab('inbox')}
-              className={`w-full px-4 py-3 rounded-xl bg-transparent border-none text-slate-400 cursor-pointer flex items-center justify-between text-sm font-medium text-left transition-all duration-200 ${activeTab === 'inbox' ? 'bg-[#10b981]/10 text-[#10b981] font-semibold' : ''
+              className={`flex-shrink-0 lg:w-full px-4 py-3 rounded-xl bg-transparent border-none text-slate-400 cursor-pointer flex items-center justify-between text-sm font-medium text-left transition-all duration-200 ${activeTab === 'inbox' ? 'bg-[#10b981]/10 text-[#10b981] font-semibold' : ''
                 }`}
             >
               <div className="flex items-center gap-3">
@@ -495,15 +783,24 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 <span>Inquiry Inbox</span>
               </div>
               {unreadCount > 0 && (
-                <span className="bg-[#ef4444] text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
+                <span className="bg-[#ef4444] text-white text-[10px] font-bold px-2 py-0.5 rounded-full ml-1">
                   {unreadCount}
                 </span>
               )}
             </button>
 
             <button
+              onClick={() => setActiveTab('recovery')}
+              className={`flex-shrink-0 lg:w-full px-4 py-3 rounded-xl bg-transparent border-none text-slate-400 cursor-pointer flex items-center gap-3 text-sm font-medium text-left transition-all duration-200 ${activeTab === 'recovery' ? 'bg-[#10b981]/10 text-[#10b981] font-semibold' : ''
+                }`}
+            >
+              <ShieldAlert size={18} />
+              <span>Passcode Recovery</span>
+            </button>
+
+            <button
               onClick={() => setActiveTab('security')}
-              className={`w-full px-4 py-3 rounded-xl bg-transparent border-none text-slate-400 cursor-pointer flex items-center gap-3 text-sm font-medium text-left transition-all duration-200 ${activeTab === 'security' ? 'bg-[#10b981]/10 text-[#10b981] font-semibold' : ''
+              className={`flex-shrink-0 lg:w-full px-4 py-3 rounded-xl bg-transparent border-none text-slate-400 cursor-pointer flex items-center gap-3 text-sm font-medium text-left transition-all duration-200 ${activeTab === 'security' ? 'bg-[#10b981]/10 text-[#10b981] font-semibold' : ''
                 }`}
             >
               <Lock size={18} />
@@ -659,7 +956,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-3 gap-2.5">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                         <div className="form-group">
                           <label className="form-label">Beds</label>
                           <input
@@ -937,7 +1234,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div className="form-group">
                       <label className="form-label">Years of Experience</label>
                       <input
@@ -1204,6 +1501,129 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     </div>
                   </div>
 
+                  <div className="form-row">
+                    <div className="form-group">
+                      <label className="form-label">Contacts Website Link</label>
+                      <input
+                        type="text"
+                        value={siteInfo.websiteLink || ''}
+                        onChange={(e) => setSiteInfo({ ...siteInfo, websiteLink: e.target.value })}
+                        className="form-control"
+                        placeholder="https://www.example.com"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Style Customization Section */}
+                  <div className="border-t border-white/5 pt-6 mt-4 flex flex-col gap-5">
+                    <h4 className="text-sm font-bold text-white mb-1 uppercase tracking-wider">Design & Style Configuration</h4>
+                    
+                    <div className="form-row">
+                      {/* Font Shadow Color Palette */}
+                      <div className="form-group">
+                        <label className="form-label">Font Shadow Color</label>
+                        <div className="flex flex-col gap-3">
+                          <div className="flex items-center gap-3">
+                            <input
+                              type="color"
+                              value={siteInfo.shadowColor || '#fbbf24'}
+                              onChange={(e) => setSiteInfo({ ...siteInfo, shadowColor: e.target.value })}
+                              className="w-10 h-10 rounded-lg border border-white/10 cursor-pointer p-0 bg-transparent"
+                            />
+                            <span className="text-xs font-mono text-slate-300">{siteInfo.shadowColor || '#fbbf24'}</span>
+                          </div>
+                          
+                          {/* Shadow Color Presets */}
+                          <div className="flex flex-wrap gap-2">
+                            {[
+                              { name: 'Yellow Gold', color: '#fbbf24' },
+                              { name: 'Emerald', color: '#10b981' },
+                              { name: 'Sapphire', color: '#3b82f6' },
+                              { name: 'Ruby', color: '#ef4444' },
+                              { name: 'Rose Pink', color: '#e70b68' },
+                              { name: 'White', color: '#ffffff' }
+                            ].map((preset) => (
+                              <button
+                                key={preset.name}
+                                type="button"
+                                onClick={() => setSiteInfo({ ...siteInfo, shadowColor: preset.color })}
+                                className="px-2.5 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer"
+                                style={{
+                                  backgroundColor: preset.color + '15',
+                                  borderColor: (siteInfo.shadowColor || '#fbbf24') === preset.color ? preset.color : 'rgba(255, 255, 255, 0.08)',
+                                  color: preset.color
+                                }}
+                              >
+                                {preset.name}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Header Logo Gradient Color Palette */}
+                      <div className="form-group">
+                        <label className="form-label">Header Logo Gradient Colors</label>
+                        <div className="flex flex-col gap-3">
+                          <div className="flex items-center gap-4">
+                            <div className="flex flex-col gap-1">
+                              <span className="text-[11px] text-slate-500 font-medium">Start Color</span>
+                              <div className="flex items-center gap-2">
+                                <input
+                                  type="color"
+                                  value={siteInfo.logoGradientStart || '#ffffff'}
+                                  onChange={(e) => setSiteInfo({ ...siteInfo, logoGradientStart: e.target.value })}
+                                  className="w-8 h-8 rounded-lg border border-white/10 cursor-pointer p-0 bg-transparent"
+                                />
+                                <span className="text-xs font-mono text-slate-300">{siteInfo.logoGradientStart || '#ffffff'}</span>
+                              </div>
+                            </div>
+                            <div className="flex flex-col gap-1">
+                              <span className="text-[11px] text-slate-500 font-medium">End Color</span>
+                              <div className="flex items-center gap-2">
+                                <input
+                                  type="color"
+                                  value={siteInfo.logoGradientEnd || '#94a3b8'}
+                                  onChange={(e) => setSiteInfo({ ...siteInfo, logoGradientEnd: e.target.value })}
+                                  className="w-8 h-8 rounded-lg border border-white/10 cursor-pointer p-0 bg-transparent"
+                                />
+                                <span className="text-xs font-mono text-slate-300">{siteInfo.logoGradientEnd || '#94a3b8'}</span>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Gradient Presets */}
+                          <div className="flex flex-wrap gap-2">
+                            {[
+                              { name: 'Silver Slate', start: '#ffffff', end: '#94a3b8' },
+                              { name: 'Yellow Gold', start: '#fbbf24', end: '#d97706' },
+                              { name: 'Oceanic Blue', start: '#06b6d4', end: '#3b82f6' },
+                              { name: 'Emerald Wave', start: '#34d399', end: '#059669' },
+                              { name: 'Sunset Glow', start: '#f43f5e', end: '#fb923c' }
+                            ].map((preset) => (
+                              <button
+                                key={preset.name}
+                                type="button"
+                                onClick={() => setSiteInfo({
+                                  ...siteInfo,
+                                  logoGradientStart: preset.start,
+                                  logoGradientEnd: preset.end
+                                })}
+                                className="px-2.5 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer"
+                                style={{
+                                  backgroundImage: `linear-gradient(to right, ${preset.start}20, ${preset.end}20)`,
+                                  borderColor: (siteInfo.logoGradientStart === preset.start && siteInfo.logoGradientEnd === preset.end) ? '#10b981' : 'rgba(255, 255, 255, 0.08)',
+                                  color: preset.end
+                                }}
+                              >
+                                {preset.name}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
 
                   <button type="submit" className="self-start mt-2.5 py-3 px-6 text-sm flex items-center gap-2 btn btn-primary">
                     <Save size={16} />
@@ -1309,8 +1729,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           </div>
 
                           {/* Actions Panel */}
-                          <div className="flex items-center justify-between border-t border-white/5 pt-4">
-                            <div className="flex items-center gap-3">
+                          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between border-t border-white/5 pt-4 gap-3">
+                            <div className="flex items-center justify-between sm:justify-start gap-3">
                               <button
                                 onClick={() => handleToggleRead(inq.id, inq.isRead)}
                                 className={`py-1.5 px-3 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
@@ -1359,6 +1779,39 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             )}
 
             {/* 7. PASSCODE SECURITY EDITOR */}
+            {/* 7. PASSCODE RECOVERY CONFIGURATION */}
+            {activeTab === 'recovery' && (
+              <div className="flex flex-col gap-6 animate-fade-in">
+                <div className="border-b border-white/5 pb-5">
+                  <h3 className="text-xl text-white mb-1.5 font-semibold">Passcode Recovery Settings</h3>
+                  <p className="text-sm text-slate-400 font-normal">Configure the recovery channels to reset the workspace passcode if forgotten.</p>
+                </div>
+
+                <form onSubmit={saveSiteInfo} className="flex flex-col gap-5">
+                  <div className="form-row">
+                    <div className="form-group">
+                      <label className="form-label">Recovery Email Address</label>
+                      <input
+                        type="email"
+                        required
+                        value={siteInfo.recoveryEmail || ''}
+                        onChange={(e) => setSiteInfo({ ...siteInfo, recoveryEmail: e.target.value })}
+                        className="form-control"
+                        placeholder="e.g. admin@aurarealty.com"
+                      />
+                    </div>
+                  </div>
+
+
+
+                  <button type="submit" className="self-start mt-2.5 py-3 px-6 text-sm flex items-center gap-2 btn btn-primary">
+                    <Save size={16} />
+                    <span>Save Recovery Settings</span>
+                  </button>
+                </form>
+              </div>
+            )}
+
             {activeTab === 'security' && (
               <div className="flex flex-col gap-6 animate-fade-in">
                 <div className="border-b border-white/5 pb-5">

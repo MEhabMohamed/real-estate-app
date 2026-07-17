@@ -1,17 +1,42 @@
+import 'dotenv/config';
+import apm from 'elastic-apm-node';
+
+apm.start({
+  serviceName: process.env.ELASTIC_APM_SERVICE_NAME,
+  apiKey: process.env.ELASTIC_APM_API_KEY,
+  serverUrl: process.env.ELASTIC_APM_SERVER_URL,
+  environment: process.env.ELASTIC_APM_ENVIRONMENT,
+});
+
 import express from 'express';
+import nodemailer from 'nodemailer';
 import cors from 'cors';
-import { Pool, type PoolConfig } from 'pg';
+import { Pool, type PoolClient, type PoolConfig } from 'pg';
 import dotenv from 'dotenv';
 import fs from 'fs';
 import path from 'path';
 
 dotenv.config();
 
+// Initialize nodemailer transporter using Gmail service
+const transporter = nodemailer.createTransport({
+  service: 'gmail',
+  auth: {
+    user: process.env.EMAIL_USER || '',
+    pass: process.env.EMAIL_PASS || '',
+  },
+});
+
+transporter.verify()
+  .then(() => console.log('Gmail SMTP connection verified successfully'))
+  .catch((err) => console.error('Gmail SMTP connection verification failed:', err));
+
 const app = express();
 app.use(cors());
 app.use(express.json());
 
 const PORT = process.env.PORT || 5000;
+let portfolioName: String = "Admin";
 
 // Setup pool config
 const dbConfig: PoolConfig = {
@@ -63,264 +88,314 @@ function updatePasscodeInEnv(newPasscode: string) {
 }
 
 // Database initialization
-async function initDB() {
-  dbConnectionError = '';
+let initPromise: Promise<boolean> | null = null;
 
-  // First try to connect to the target database directly
-  try {
-    const client = await pool.connect();
-    client.release();
-    console.log(`Connected directly to target database.`);
-  } catch (directErr) {
-    console.log(`Direct database connection failed, attempting database creation...`);
+function initDB(): Promise<boolean> {
+  if (dbConnected) return Promise.resolve(true);
+  if (initPromise) return initPromise;
 
-    // Only attempt database creation if not using connection string
-    if (process.env.DATABASE_URL) {
-      console.error('Cannot attempt DB creation when DATABASE_URL is used.');
-      dbConnectionError = String(directErr);
-      dbConnected = false;
-      return false;
+  initPromise = (async () => {
+    dbConnectionError = '';
+
+    // First try to connect to the target database directly
+    try {
+      const client = await pool.connect();
+      client.release();
+    } catch (directErr) {
+      console.error('Direct database connection failed with error:', directErr);
+      console.log(`Direct database connection failed, attempting database creation...`);
+
+      // Only attempt database creation if not using connection string
+      if (process.env.DATABASE_URL) {
+        console.error('Cannot attempt DB creation when DATABASE_URL is used.');
+        dbConnectionError = String(directErr);
+        dbConnected = false;
+        initPromise = null; // Reset to allow retry
+        return false;
+      }
+
+      // 1. Try to create the database if it doesn't exist
+      const adminPool = new Pool({
+        ...dbConfig,
+        database: 'postgres', // Connect to default postgres db first
+      });
+
+      const targetDb = dbConfig.database || 'real_estate_db';
+      try {
+        const res = await adminPool.query(`SELECT 1 FROM pg_database WHERE datname = $1`, [targetDb]);
+        if (res.rowCount === 0) {
+          console.log(`Database "${targetDb}" does not exist. Creating...`);
+          await adminPool.query(`CREATE DATABASE ${targetDb}`);
+          console.log(`Database "${targetDb}" created successfully.`);
+        }
+      } catch (err: unknown) {
+        dbConnectionError = err instanceof Error ? err.message : String(err);
+        dbConnected = false;
+        console.error('Error ensuring database exists:', dbConnectionError);
+        initPromise = null; // Reset to allow retry
+        return false;
+      } finally {
+        await adminPool.end();
+      }
+
+      // 2. Re-initialize pool to the target database
+      pool = new Pool(dbConfig);
     }
 
-    // 1. Try to create the database if it doesn't exist
-    const adminPool = new Pool({
-      ...dbConfig,
-      database: 'postgres', // Connect to default postgres db first
-    });
-
-    const targetDb = dbConfig.database || 'real_estate_db';
+    let client: PoolClient | undefined = undefined;
     try {
-      const res = await adminPool.query(`SELECT 1 FROM pg_database WHERE datname = $1`, [targetDb]);
-      if (res.rowCount === 0) {
-        console.log(`Database "${targetDb}" does not exist. Creating...`);
-        await adminPool.query(`CREATE DATABASE ${targetDb}`);
-        console.log(`Database "${targetDb}" created successfully.`);
+      client = await pool.connect();
+      await client.query('BEGIN');
+
+      // Create site_settings table
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS site_settings (
+          id SERIAL PRIMARY KEY,
+          logo_text VARCHAR(255) DEFAULT '',
+          title VARCHAR(255) DEFAULT 'Luxury Residences',
+          phone VARCHAR(100) DEFAULT '',
+          email VARCHAR(255) DEFAULT '',
+          address TEXT DEFAULT '',
+          working_hours VARCHAR(255) DEFAULT '',
+          tagline TEXT DEFAULT '',
+          background_image TEXT DEFAULT '',
+          admin_passcode VARCHAR(255) DEFAULT 'admin123',
+          theme VARCHAR(50) DEFAULT 'dark',
+          website_link VARCHAR(255) DEFAULT '',
+          shadow_color VARCHAR(50) DEFAULT '#fbbf24',
+          logo_gradient_start VARCHAR(50) DEFAULT '#ffffff',
+          logo_gradient_end VARCHAR(50) DEFAULT '#94a3b8',
+          recovery_email VARCHAR(255) DEFAULT 'admin@aurarealty.com',
+          recovery_whatsapp VARCHAR(100) DEFAULT '15557891024',
+          recovery_phone VARCHAR(100) DEFAULT '+1 (555) 789-1024',
+          reset_token VARCHAR(255) DEFAULT NULL,
+          reset_token_expires TIMESTAMP DEFAULT NULL
+        );
+      `);
+
+      // Create property_units table
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS property_units (
+          id VARCHAR(255) PRIMARY KEY,
+          title VARCHAR(255) NOT NULL,
+          price NUMERIC NOT NULL,
+          location VARCHAR(255) NOT NULL,
+          bedrooms INTEGER DEFAULT 2,
+          bathrooms INTEGER DEFAULT 2,
+          area_sq_mt NUMERIC NOT NULL,
+          image_url TEXT NOT NULL,
+          description TEXT DEFAULT '',
+          status VARCHAR(50) DEFAULT 'available',
+          type VARCHAR(50) DEFAULT 'apartment'
+        );
+      `);
+
+      // Create explanatory_videos table
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS explanatory_videos (
+          id VARCHAR(255) PRIMARY KEY,
+          title VARCHAR(255) NOT NULL,
+          youtube_id VARCHAR(100) NOT NULL,
+          description TEXT DEFAULT ''
+        );
+      `);
+
+      // Create rep_portfolio table
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS rep_portfolio (
+          id SERIAL PRIMARY KEY,
+          name VARCHAR(255) NOT NULL,
+          title VARCHAR(255) NOT NULL,
+          bio TEXT DEFAULT '',
+          photo_url TEXT NOT NULL,
+          phone VARCHAR(100) DEFAULT '',
+          whatsapp VARCHAR(100) DEFAULT '',
+          email VARCHAR(255) DEFAULT '',
+          experience_years INTEGER DEFAULT 0,
+          units_sold INTEGER DEFAULT 0,
+          active_listings_count INTEGER DEFAULT 0,
+          achievements TEXT[] DEFAULT '{}'
+        );
+      `);
+
+      // Create developer_info table
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS developer_info (
+          id SERIAL PRIMARY KEY,
+          company_name VARCHAR(255) NOT NULL,
+          description TEXT DEFAULT ''
+        );
+      `);
+
+      // Create developer_benefits table
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS developer_benefits (
+          id VARCHAR(255) PRIMARY KEY,
+          title VARCHAR(255) NOT NULL,
+          description TEXT DEFAULT '',
+          icon_name VARCHAR(50)
+        );
+      `);
+
+      // Create inquiries table
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS inquiries (
+          id SERIAL PRIMARY KEY,
+          property_id VARCHAR(255),
+          property_title VARCHAR(255),
+          property_image TEXT,
+          property_price NUMERIC,
+          customer_name VARCHAR(255),
+          customer_email VARCHAR(255),
+          customer_phone VARCHAR(100),
+          customer_message TEXT,
+          is_read BOOLEAN DEFAULT FALSE,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        );
+      `);
+
+      // Alter table to add admin_passcode if it doesn't exist
+      await client.query(`
+        ALTER TABLE site_settings 
+        ADD COLUMN IF NOT EXISTS admin_passcode VARCHAR(255);
+      `);
+
+      // Alter table to add reset_token and reset_token_expires if they don't exist
+      await client.query(`
+        ALTER TABLE site_settings 
+        ADD COLUMN IF NOT EXISTS reset_token VARCHAR(255) DEFAULT NULL,
+        ADD COLUMN IF NOT EXISTS reset_token_expires TIMESTAMP DEFAULT NULL;
+      `);
+
+      // Alter table to add recovery fields if they don't exist
+      await client.query(`
+        ALTER TABLE site_settings
+        ADD COLUMN IF NOT EXISTS recovery_email VARCHAR(255) DEFAULT 'admin@aurarealty.com',
+        ADD COLUMN IF NOT EXISTS recovery_whatsapp VARCHAR(100) DEFAULT '15557891024',
+        ADD COLUMN IF NOT EXISTS recovery_phone VARCHAR(100) DEFAULT '+1 (555) 789-1024',
+        ADD COLUMN IF NOT EXISTS website_link VARCHAR(255) DEFAULT '',
+        ADD COLUMN IF NOT EXISTS shadow_color VARCHAR(50) DEFAULT '#fbbf24',
+        ADD COLUMN IF NOT EXISTS logo_gradient_start VARCHAR(50) DEFAULT '#ffffff',
+        ADD COLUMN IF NOT EXISTS logo_gradient_end VARCHAR(50) DEFAULT '#94a3b8';
+      `);
+
+      // Ensure all VARCHAR columns in site_settings are altered to TEXT to prevent value too long exceptions
+      await client.query(`
+        ALTER TABLE site_settings ALTER COLUMN logo_text TYPE TEXT;
+        ALTER TABLE site_settings ALTER COLUMN title TYPE TEXT;
+        ALTER TABLE site_settings ALTER COLUMN phone TYPE TEXT;
+        ALTER TABLE site_settings ALTER COLUMN email TYPE TEXT;
+        ALTER TABLE site_settings ALTER COLUMN working_hours TYPE TEXT;
+        ALTER TABLE site_settings ALTER COLUMN admin_passcode TYPE TEXT;
+        ALTER TABLE site_settings ALTER COLUMN theme TYPE TEXT;
+        ALTER TABLE site_settings ALTER COLUMN website_link TYPE TEXT;
+        ALTER TABLE site_settings ALTER COLUMN shadow_color TYPE TEXT;
+        ALTER TABLE site_settings ALTER COLUMN logo_gradient_start TYPE TEXT;
+        ALTER TABLE site_settings ALTER COLUMN logo_gradient_end TYPE TEXT;
+        ALTER TABLE site_settings ALTER COLUMN recovery_email TYPE TEXT;
+        ALTER TABLE site_settings ALTER COLUMN recovery_whatsapp TYPE TEXT;
+        ALTER TABLE site_settings ALTER COLUMN recovery_phone TYPE TEXT;
+      `);
+
+      // Clean up duplicate site_settings rows, keeping only the one with the smallest id
+      const siteSettingsCheck = await client.query('SELECT COUNT(*) FROM site_settings');
+      if (parseInt(siteSettingsCheck.rows[0].count) > 1) {
+        console.log('Cleaning up duplicate site_settings rows...');
+        await client.query(`
+          DELETE FROM site_settings 
+          WHERE id NOT IN (SELECT MIN(id) FROM site_settings)
+        `);
       }
+
+      // Clean up duplicate rep_portfolio rows, keeping only the one with the smallest id
+      const repPortfolioCheck = await client.query('SELECT COUNT(*) FROM rep_portfolio');
+      if (parseInt(repPortfolioCheck.rows[0].count) > 1) {
+        console.log('Cleaning up duplicate rep_portfolio rows...');
+        await client.query(`
+          DELETE FROM rep_portfolio 
+          WHERE id NOT IN (SELECT MIN(id) FROM rep_portfolio)
+        `);
+      }
+
+      // Clean up duplicate developer_info rows, keeping only the one with the smallest id
+      const developerInfoCheck = await client.query('SELECT COUNT(*) FROM developer_info');
+      if (parseInt(developerInfoCheck.rows[0].count) > 1) {
+        console.log('Cleaning up duplicate developer_info rows...');
+        await client.query(`
+          DELETE FROM developer_info 
+          WHERE id NOT IN (SELECT MIN(id) FROM developer_info)
+        `);
+      }
+
+      await client.query('COMMIT');
+      console.log('Database tables verified/created successfully.');
+
+      // Seed database if empty
+      await seedDatabase(pool);
+
+      dbConnected = true;
+      return true;
+
     } catch (err: unknown) {
+      if (client) {
+        try {
+          await client.query('ROLLBACK');
+        } catch (rollbackErr) {
+          console.error('Error rolling back:', rollbackErr);
+        }
+      }
       dbConnectionError = err instanceof Error ? err.message : String(err);
       dbConnected = false;
       console.error('Error ensuring database exists:', dbConnectionError);
+      initPromise = null; // Reset to allow retry
       return false;
     } finally {
-      await adminPool.end();
-    }
-
-    // 2. Re-initialize pool to the target database
-    pool = new Pool(dbConfig);
-  }
-
-  // Run schema creation
-  let client;
-  try {
-    client = await pool.connect();
-    await client.query('BEGIN');
-
-    // Create site_settings table
-    await client.query(`
-      CREATE TABLE IF NOT EXISTS site_settings (
-        id SERIAL PRIMARY KEY,
-        logo_text VARCHAR(255),
-        title VARCHAR(255),
-        phone VARCHAR(255),
-        email VARCHAR(255),
-        address TEXT,
-        working_hours VARCHAR(255),
-        tagline TEXT,
-        background_image TEXT,
-        theme VARCHAR(50) DEFAULT 'dark'
-      );
-    `);
-
-    // Create property_units table
-    await client.query(`
-      CREATE TABLE IF NOT EXISTS property_units (
-        id VARCHAR(255) PRIMARY KEY,
-        title VARCHAR(255),
-        price NUMERIC,
-        location VARCHAR(255),
-        bedrooms INTEGER,
-        bathrooms NUMERIC,
-        area_sq_mt INTEGER,
-        image_url TEXT,
-        description TEXT,
-        status VARCHAR(50),
-        type VARCHAR(50)
-      );
-    `);
-
-    // Alter table to add area_sq_mt if it doesn't exist (for existing databases)
-    await client.query(`
-      ALTER TABLE property_units 
-      ADD COLUMN IF NOT EXISTS area_sq_mt INTEGER;
-    `);
-
-    // Migrate data from area_sq_ft if it exists (check catalog first to avoid transaction aborts)
-    const columnCheck = await client.query(`
-      SELECT 1 FROM information_schema.columns 
-      WHERE table_name = 'property_units' AND column_name = 'area_sq_ft'
-    `);
-    if (columnCheck.rowCount && columnCheck.rowCount > 0) {
-      await client.query(`
-        UPDATE property_units 
-        SET area_sq_mt = area_sq_ft 
-        WHERE area_sq_mt IS NULL;
-      `);
-      await client.query(`
-        ALTER TABLE property_units DROP COLUMN IF EXISTS area_sq_ft;
-      `);
-    }
-
-    // Create explanatory_videos table
-    await client.query(`
-      CREATE TABLE IF NOT EXISTS explanatory_videos (
-        id VARCHAR(255) PRIMARY KEY,
-        title VARCHAR(255),
-        youtube_id VARCHAR(100),
-        description TEXT
-      );
-    `);
-
-    // Create rep_portfolio table
-    await client.query(`
-      CREATE TABLE IF NOT EXISTS rep_portfolio (
-        id SERIAL PRIMARY KEY,
-        name VARCHAR(255),
-        title VARCHAR(255),
-        bio TEXT,
-        photo_url TEXT,
-        phone VARCHAR(100),
-        whatsapp VARCHAR(100),
-        email VARCHAR(255),
-        experience_years INTEGER,
-        units_sold INTEGER,
-        active_listings_count INTEGER,
-        achievements TEXT[]
-      );
-    `);
-
-    // Create developer_info table
-    await client.query(`
-      CREATE TABLE IF NOT EXISTS developer_info (
-        id SERIAL PRIMARY KEY,
-        company_name VARCHAR(255),
-        description TEXT
-      );
-    `);
-
-    // Create developer_benefits table
-    await client.query(`
-      CREATE TABLE IF NOT EXISTS developer_benefits (
-        id VARCHAR(255) PRIMARY KEY,
-        title VARCHAR(255),
-        description TEXT,
-        icon_name VARCHAR(50)
-      );
-    `);
-
-    // Create inquiries table
-    await client.query(`
-      CREATE TABLE IF NOT EXISTS inquiries (
-        id SERIAL PRIMARY KEY,
-        property_id VARCHAR(255),
-        property_title VARCHAR(255),
-        property_image TEXT,
-        property_price NUMERIC,
-        customer_name VARCHAR(255),
-        customer_email VARCHAR(255),
-        customer_phone VARCHAR(100),
-        customer_message TEXT,
-        is_read BOOLEAN DEFAULT FALSE,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-      );
-    `);
-
-    // Alter table to add admin_passcode if it doesn't exist
-    await client.query(`
-      ALTER TABLE site_settings 
-      ADD COLUMN IF NOT EXISTS admin_passcode VARCHAR(255);
-    `);
-
-    // Alter table to add theme if it doesn't exist
-    await client.query(`
-      ALTER TABLE site_settings 
-      ADD COLUMN IF NOT EXISTS theme VARCHAR(50) DEFAULT 'dark';
-    `);
-
-    // Initialize admin_passcode for existing rows if they are null
-    const defaultPasscode = process.env.ADMIN_PASSCODE || 'admin123';
-    await client.query(`
-      UPDATE site_settings 
-      SET admin_passcode = $1 
-      WHERE admin_passcode IS NULL
-    `, [defaultPasscode]);
-
-    // Clean up duplicate site_settings rows, keeping only the one with the smallest id
-    const siteSettingsCheck = await client.query('SELECT COUNT(*) FROM site_settings');
-    if (parseInt(siteSettingsCheck.rows[0].count) > 1) {
-      console.log('Cleaning up duplicate site_settings rows...');
-      await client.query(`
-        DELETE FROM site_settings 
-        WHERE id NOT IN (SELECT MIN(id) FROM site_settings)
-      `);
-    }
-
-    // Clean up duplicate rep_portfolio rows, keeping only the one with the smallest id
-    const repPortfolioCheck = await client.query('SELECT COUNT(*) FROM rep_portfolio');
-    if (parseInt(repPortfolioCheck.rows[0].count) > 1) {
-      console.log('Cleaning up duplicate rep_portfolio rows...');
-      await client.query(`
-        DELETE FROM rep_portfolio 
-        WHERE id NOT IN (SELECT MIN(id) FROM rep_portfolio)
-      `);
-    }
-
-    // Clean up duplicate developer_info rows, keeping only the one with the smallest id
-    const developerInfoCheck = await client.query('SELECT COUNT(*) FROM developer_info');
-    if (parseInt(developerInfoCheck.rows[0].count) > 1) {
-      console.log('Cleaning up duplicate developer_info rows...');
-      await client.query(`
-        DELETE FROM developer_info 
-        WHERE id NOT IN (SELECT MIN(id) FROM developer_info)
-      `);
-    }
-
-    await client.query('COMMIT');
-    console.log('Database tables verified/created successfully.');
-
-    // Seed database if empty
-    await seedDatabase(pool);
-
-    dbConnected = true;
-    return true;
-
-  } catch (err: unknown) {
-    if (client) {
-      try {
-        await client.query('ROLLBACK');
-      } catch (rollbackErr) {
-        console.error('Error rolling back:', rollbackErr);
+      if (client) {
+        client.release();
       }
     }
-    dbConnectionError = err instanceof Error ? err.message : String(err);
-    dbConnected = false;
-    console.error('Error ensuring database exists:', dbConnectionError);
-    return false;
-  } finally {
-    if (client) {
-      client.release();
-    }
-  }
+  })();
+
+  return initPromise;
 }
 
 async function seedDatabase(dbPool: Pool) {
+  // If the database was corrupted with "Loading..." due to the dashboard race condition, restore it
+  const corruptedCheck = await dbPool.query("SELECT id FROM site_settings WHERE title = 'Loading...' LIMIT 1");
+  if (corruptedCheck.rows.length > 0) {
+    console.log('Restoring corrupted site_settings database values...');
+    await dbPool.query(`
+      UPDATE site_settings
+      SET logo_text = $1, title = $2, phone = $3, email = $4, address = $5, working_hours = $6, tagline = $7, theme = $8, website_link = $9, shadow_color = $10, logo_gradient_start = $11, logo_gradient_end = $12, recovery_email = $13, recovery_whatsapp = $14, recovery_phone = $15
+      WHERE id = $16
+    `, [
+      'Pharos',
+      'Anubis Real Estate',
+      '+201061994510',
+      'anubis@ancientegypt.com',
+      '9540 Wilshire Blvd, Beverly Hills, CA 90212',
+      'Mon - Sat: 9:00 AM - 7:00 PM',
+      'Discover Architectural Masterpieces Built Around Your Vision',
+      'dark',
+      'https://egyptianmuseumcairo.eg',
+      '#fbbf24',
+      '#9a9c16',
+      '#4a525e',
+      'mohamedelenna90@gmail.com',
+      '+201061994510',
+      '+201061994510',
+      corruptedCheck.rows[0].id
+    ]);
+  }
+
   // Seed site_settings
   const siteCheck = await dbPool.query('SELECT COUNT(*) FROM site_settings');
   if (parseInt(siteCheck.rows[0].count) === 0) {
     console.log('Seeding site_settings...');
     const defaultPasscode = process.env.ADMIN_PASSCODE || 'admin123';
     await dbPool.query(`
-      INSERT INTO site_settings (logo_text, title, phone, email, address, working_hours, tagline, background_image, admin_passcode, theme)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+      INSERT INTO site_settings (logo_text, title, phone, email, address, working_hours, tagline, background_image, admin_passcode, theme, website_link, shadow_color, logo_gradient_start, logo_gradient_end, recovery_email, recovery_whatsapp, recovery_phone)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
     `, [
       'AURA REALTY',
       'Aura Luxury Real Estate',
@@ -331,7 +406,14 @@ async function seedDatabase(dbPool: Pool) {
       'Discover Architectural Masterpieces Built Around Your Vision',
       'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1920&q=80',
       defaultPasscode,
-      'dark'
+      'dark',
+      'https://www.southparkstudios.com',
+      '#fbbf24',
+      '#ffffff',
+      '#94a3b8',
+      'admin@aurarealty.com',
+      '15557891024',
+      '+1 (555) 789-1024'
     ]);
   }
 
@@ -548,6 +630,13 @@ app.get('/api/db', async (_req, res) => {
         workingHours: siteSettings.working_hours || '',
         tagline: siteSettings.tagline || '',
         theme: siteSettings.theme || 'dark',
+        websiteLink: siteSettings.website_link || 'https://www.southparkstudios.com',
+        shadowColor: siteSettings.shadow_color || '#fbbf24',
+        logoGradientStart: siteSettings.logo_gradient_start || '#ffffff',
+        logoGradientEnd: siteSettings.logo_gradient_end || '#94a3b8',
+        recoveryEmail: siteSettings.recovery_email || 'admin@aurarealty.com',
+        recoveryWhatsapp: siteSettings.recovery_whatsapp || '15557891024',
+        recoveryPhone: siteSettings.recovery_phone || '+1 (555) 789-1024',
       },
       units: propertyUnitsRes.rows.map(row => ({
         id: row.id,
@@ -615,8 +704,8 @@ app.post('/api/db', async (req, res) => {
     if (parseInt(siteSettingsCount.rows[0].count) === 0) {
       const defaultPasscode = process.env.ADMIN_PASSCODE || 'admin123';
       await client.query(`
-        INSERT INTO site_settings (logo_text, title, phone, email, address, working_hours, tagline, background_image, admin_passcode, theme)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+        INSERT INTO site_settings (logo_text, title, phone, email, address, working_hours, tagline, background_image, admin_passcode, theme, website_link, shadow_color, logo_gradient_start, logo_gradient_end, recovery_email, recovery_whatsapp, recovery_phone)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
       `, [
         db.siteInfo.logoText,
         db.siteInfo.title,
@@ -627,12 +716,19 @@ app.post('/api/db', async (req, res) => {
         db.siteInfo.tagline,
         db.backgroundImage,
         defaultPasscode,
-        db.siteInfo.theme || 'dark'
+        db.siteInfo.theme || 'dark',
+        db.siteInfo.websiteLink || 'https://www.southparkstudios.com',
+        db.siteInfo.shadowColor || '#fbbf24',
+        db.siteInfo.logoGradientStart || '#ffffff',
+        db.siteInfo.logoGradientEnd || '#94a3b8',
+        db.siteInfo.recoveryEmail || 'admin@aurarealty.com',
+        db.siteInfo.recoveryWhatsapp || '15557891024',
+        db.siteInfo.recoveryPhone || '+1 (555) 789-1024'
       ]);
     } else {
       await client.query(`
         UPDATE site_settings
-        SET logo_text=$1, title=$2, phone=$3, email=$4, address=$5, working_hours=$6, tagline=$7, background_image=$8, theme=$9
+        SET logo_text=$1, title=$2, phone=$3, email=$4, address=$5, working_hours=$6, tagline=$7, background_image=$8, theme=$9, website_link=$10, shadow_color=$11, logo_gradient_start=$12, logo_gradient_end=$13, recovery_email=$14, recovery_whatsapp=$15, recovery_phone=$16
         WHERE id = (SELECT MIN(id) FROM site_settings)
       `, [
         db.siteInfo.logoText,
@@ -643,7 +739,14 @@ app.post('/api/db', async (req, res) => {
         db.siteInfo.workingHours,
         db.siteInfo.tagline,
         db.backgroundImage,
-        db.siteInfo.theme || 'dark'
+        db.siteInfo.theme || 'dark',
+        db.siteInfo.websiteLink || 'https://www.southparkstudios.com',
+        db.siteInfo.shadowColor || '#fbbf24',
+        db.siteInfo.logoGradientStart || '#ffffff',
+        db.siteInfo.logoGradientEnd || '#94a3b8',
+        db.siteInfo.recoveryEmail || 'admin@aurarealty.com',
+        db.siteInfo.recoveryWhatsapp || '15557891024',
+        db.siteInfo.recoveryPhone || '+1 (555) 789-1024'
       ]);
     }
 
@@ -810,6 +913,206 @@ app.post('/api/admin/change-password', async (req, res) => {
   }
 });
 
+// Passcode Reset Recovery APIs
+app.post('/api/admin/request-reset', async (req, res) => {
+  const { method } = req.body;
+  console.log(`[RESET FLOW] Received request-reset request. Method: ${method}`);
+  try {
+    console.log('[RESET FLOW] Querying site settings...');
+    const siteSettingsRes = await pool.query('SELECT * FROM site_settings ORDER BY id ASC LIMIT 1');
+    const settings = siteSettingsRes.rows[0];
+    if (!settings) {
+      console.log('[RESET FLOW] Site settings not found.');
+      return res.status(404).json({ success: false, error: 'Site settings not found.' });
+    }
+
+    const recoveryEmail = settings.recovery_email || 'admin@aurarealty.com';
+
+    console.log('[RESET FLOW] Verifying cooldown...');
+    // 60 seconds cooldown check to prevent race conditions
+    if (settings.reset_token_expires) {
+      const lastExpires = new Date(settings.reset_token_expires);
+      const lastCreated = new Date(lastExpires.getTime() - 15 * 60 * 1000);
+      const diffMs = Date.now() - lastCreated.getTime();
+      const cooldownMs = 60 * 1000;
+      if (diffMs > 0 && diffMs < cooldownMs) {
+        const remaining = Math.ceil((cooldownMs - diffMs) / 1000);
+        console.log(`[RESET FLOW] Cooldown active. Remaining: ${remaining}s`);
+        return res.status(429).json({
+          success: false,
+          error: `Please wait ${remaining} seconds before requesting another reset link.`
+        });
+      }
+    }
+
+    console.log('[RESET FLOW] Generating secure reset token...');
+    // Generate a secure 32-character hex reset token
+    const crypto = await import('crypto');
+    const token = crypto.randomBytes(16).toString('hex');
+    const expires = new Date(Date.now() + 15 * 60 * 1000);
+
+    console.log('[RESET FLOW] Saving token to database...');
+    await pool.query(
+      'UPDATE site_settings SET reset_token = $1, reset_token_expires = $2 WHERE id = $3',
+      [token, expires, settings.id]
+    );
+    console.log('[RESET FLOW] Token saved successfully.');
+
+    // Get origin to construct reset link
+    const protocol = req.headers['x-forwarded-proto'] === 'https' ? 'https' : 'http';
+    const host = req.get('host') || 'localhost:5000';
+    const origin = host.includes('localhost')
+      ? 'http://localhost:5173'
+      : `${protocol}://${host}`;
+    const resetUrl = `${origin}/admin?resetToken=${token}`;
+
+    if (method !== 'email') {
+      return res.status(400).json({ success: false, error: 'Invalid recovery method. Only email is supported.' });
+    }
+
+    // Send Real Transactional Email using Nodemailer
+    let simulated = false;
+    let apiSuccess = false;
+    let apiErrorMsg = '';
+
+    const emailBody = `
+========================================
+[OUTGOING RESET EMAIL TRIGGERED VIA NODEMAILER]
+To: ${recoveryEmail}
+Subject: Brokerage Workspace Passcode Reset Request
+Date: ${new Date().toUTCString()}
+----------------------------------------
+Hello Alexander,
+
+We received a request to reset your passcode for the Brokerage Workspace.
+Please click the link below to define your new passcode. This link is valid for 15 minutes:
+
+${resetUrl}
+
+If you did not request this reset, please ignore this email.
+========================================
+      `;
+    console.log(emailBody);
+
+    const isPlaceholderSmtp = !process.env.EMAIL_USER || process.env.EMAIL_USER === 'your-gmail-address@gmail.com' || !process.env.EMAIL_PASS || process.env.EMAIL_PASS === 'your-16-character-google-app-password';
+
+    if (isPlaceholderSmtp) {
+      console.log('[RESET FLOW] Gmail SMTP credentials are placeholders. Using simulated email fallback.');
+      simulated = true;
+      apiSuccess = true;
+    } else {
+      try {
+        const fromAddress = `"Real Estate Workspace Support" <${process.env.EMAIL_USER}>`;
+        const info = await transporter.sendMail({
+          from: fromAddress,
+          to: recoveryEmail,
+          subject: 'Brokerage Workspace Passcode Reset Request',
+          text: `Hello ${portfolioName},\n\nWe received a request to reset your passcode for the Brokerage Workspace.\nPlease click the link below to define your new passcode. This link is valid for 15 minutes:\n\n${resetUrl}\n\nIf you did not request this reset, please ignore this email.`,
+          html: `<p>Hello ${portfolioName},</p><p>We received a request to reset your passcode for the Brokerage Workspace.</p><p>Please click the link below to define your new passcode. This link is valid for 15 minutes:</p><p><a href="${resetUrl}">Reset Passcode</a></p><p>If you did not request this reset, please ignore this email.</p>`,
+        });
+
+        console.log('[RESET FLOW] Message sent via Nodemailer: %s', info.messageId);
+        apiSuccess = true;
+      } catch (err: any) {
+        console.error('[RESET FLOW] Error while sending mail (falling back to simulation):', err);
+        // If SMTP fails, we'll log it and let them use the browser simulation so they aren't blocked!
+        simulated = true;
+        apiSuccess = true;
+        apiErrorMsg = err.message || 'SMTP send failed.';
+      }
+    }
+
+    return res.json({
+      success: apiSuccess,
+      method: 'email',
+      email: recoveryEmail,
+      simulatedEmailBody: simulated ? emailBody : undefined,
+      resetUrl: resetUrl,
+      error: isPlaceholderSmtp ? 'SMTP not configured' : (apiSuccess && !simulated ? undefined : apiErrorMsg)
+    });
+  } catch (err) {
+    console.error('Error generating reset token:', err);
+    res.status(500).json({ success: false, error: 'Failed to process password reset request.' });
+  }
+});
+
+app.post('/api/admin/verify-reset-token', async (req, res) => {
+  const { token } = req.body;
+  console.log(`[RESET FLOW] Received verify-reset-token request for token: ${token?.substring(0, 8)}...`);
+  if (!token) {
+    console.log('[RESET FLOW] Verification failed: Token is missing.');
+    return res.status(400).json({ valid: false, error: 'Token is required.' });
+  }
+  try {
+    console.log('[RESET FLOW] Querying site settings for token...');
+    const resSettings = await pool.query(
+      'SELECT reset_token, reset_token_expires FROM site_settings WHERE reset_token = $1 LIMIT 1',
+      [token]
+    );
+    if (resSettings.rows.length === 0) {
+      console.log('[RESET FLOW] Verification failed: Token not found in database.');
+      return res.json({ valid: false, error: 'Invalid or expired reset token.' });
+    }
+    const settings = resSettings.rows[0];
+    const expiry = new Date(settings.reset_token_expires);
+    console.log(`[RESET FLOW] Token found. Expiry: ${expiry.toISOString()}. Current: ${new Date().toISOString()}`);
+    if (expiry < new Date()) {
+      console.log('[RESET FLOW] Verification failed: Token has expired.');
+      return res.json({ valid: false, error: 'Reset token has expired (15 minutes limit).' });
+    }
+    console.log('[RESET FLOW] Verification successful.');
+    res.json({ valid: true });
+  } catch (err) {
+    console.error('[RESET FLOW] Error verifying token:', err);
+    res.status(500).json({ valid: false, error: 'Server error verifying token.' });
+  }
+});
+
+app.post('/api/admin/reset-password', async (req, res) => {
+  const { token, newPasscode } = req.body;
+  console.log(`[RESET FLOW] Received reset-password request for token: ${token?.substring(0, 8)}...`);
+  if (!token || !newPasscode || newPasscode.trim().length < 4) {
+    console.log('[RESET FLOW] Reset failed: Missing token or passcode too short.');
+    return res.status(400).json({ success: false, error: 'Token and a valid passcode (min 4 characters) are required.' });
+  }
+  try {
+    console.log('[RESET FLOW] Querying site settings for token...');
+    const resSettings = await pool.query(
+      'SELECT id, reset_token, reset_token_expires FROM site_settings WHERE reset_token = $1 LIMIT 1',
+      [token]
+    );
+    if (resSettings.rows.length === 0) {
+      console.log('[RESET FLOW] Reset failed: Token not found in database.');
+      return res.status(400).json({ success: false, error: 'Invalid reset token.' });
+    }
+    const settings = resSettings.rows[0];
+    const expiry = new Date(settings.reset_token_expires);
+    if (expiry < new Date()) {
+      console.log('[RESET FLOW] Reset failed: Token has expired.');
+      return res.status(400).json({ success: false, error: 'Reset token has expired.' });
+    }
+
+    // 1. Update database passcode and clear token
+    await pool.query(
+      'UPDATE site_settings SET admin_passcode = $1, reset_token = NULL, reset_token_expires = NULL WHERE id = $2',
+      [newPasscode, settings.id]
+    );
+
+    // 2. Also sync to .env file
+    try {
+      updatePasscodeInEnv(newPasscode);
+    } catch (envErr) {
+      console.warn('Could not write passcode to .env file:', envErr);
+      process.env.ADMIN_PASSCODE = newPasscode;
+    }
+
+    res.json({ success: true });
+  } catch (err) {
+    console.error('Error resetting passcode:', err);
+    res.status(500).json({ success: false, error: 'Server error resetting passcode.' });
+  }
+});
+
 // Helper to validate WhatsApp number using wavalidator.com
 async function validateWhatsAppNumber(phone: string): Promise<{ valid: boolean; error?: string }> {
   const apiKey = process.env.WAVALIDATOR_API_KEY;
@@ -961,10 +1264,7 @@ app.delete('/api/inquiries/:id', async (req, res) => {
 const distPath = path.join(process.cwd(), 'dist');
 app.use(express.static(distPath));
 
-app.get('/{*splat}', (req, res, next) => {
-  if (req.path.startsWith('/api')) {
-    return next();
-  }
+app.get(/^\/(?!api).*/, (_req, res) => {
   res.sendFile(path.join(distPath, 'index.html'));
 });
 

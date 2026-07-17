@@ -16,7 +16,16 @@ export const Footer: React.FC<FooterProps> = ({ siteInfo, onNavigate }) => {
           <div className="flex flex-col gap-4">
             <div className="flex items-center gap-2.5">
               <Building2 size={24} className="text-[#10b981]" />
-              <span className="text-xl font-extrabold tracking-widest text-white">{siteInfo.logoText}</span>
+              <span 
+                className="text-xl font-extrabold tracking-widest bg-clip-text text-transparent"
+                style={{
+                  backgroundImage: `linear-gradient(to right, ${siteInfo.logoGradientStart || '#ffffff'}, ${siteInfo.logoGradientEnd || '#94a3b8'})`,
+                  WebkitBackgroundClip: 'text',
+                  WebkitTextFillColor: 'transparent',
+                }}
+              >
+                {siteInfo.logoText}
+              </span>
             </div>
             <p className="text-sm text-slate-500 leading-relaxed max-w-[300px]">{siteInfo.tagline}</p>
           </div>
@@ -53,7 +62,7 @@ export const Footer: React.FC<FooterProps> = ({ siteInfo, onNavigate }) => {
         {/* Bottom row */}
         <div className="flex flex-col sm:flex-row justify-between items-center pt-8 border-t border-white/5 mt-10 gap-5 text-center sm:text-left">
           <p className="text-xs md:text-sm text-slate-500">
-            For more information, visit our <a href="https://www.southparkstudios.com" target="_blank" className="text-[#10b981]">website</a>
+            For more information, visit our <a href={siteInfo.websiteLink || "https://www.southparkstudios.com"} target="_blank" className="text-[#10b981]">website</a>
           </p>
           <div className="flex items-center gap-3">
             <a
