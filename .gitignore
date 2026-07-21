@@ -36,3 +36,7 @@ _bmad-output/
 # Developer utility scripts
 scripts/
 development_history.md
+
+# Graphify & Agents
+graphify-out/
+.agents/
