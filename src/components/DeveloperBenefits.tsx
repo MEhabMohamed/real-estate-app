@@ -1,5 +1,5 @@
 import React from 'react';
-import type { DeveloperInfo } from '../db/dbTypes';
+import type { DeveloperInfo } from '../types/realEstateTypes';
 import { Shield, Award, Coins, Clock, CheckCircle } from 'lucide-react';
 
 interface DeveloperBenefitsProps {

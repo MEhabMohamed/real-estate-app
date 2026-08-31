@@ -1,5 +1,5 @@
 import React, { useRef, useEffect } from 'react';
-import type { SiteInfo } from '../db/dbTypes';
+import type { SiteInfo } from '../types/realEstateTypes';
 import { ArrowDown } from 'lucide-react';
 
 interface HeroProps {

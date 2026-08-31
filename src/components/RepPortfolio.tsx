@@ -1,5 +1,5 @@
 import React from 'react';
-import type { RepresentativePortfolio } from '../db/dbTypes';
+import type { RepresentativePortfolio } from '../types/realEstateTypes';
 import { Phone, MessageSquare, Mail, Award, CheckCircle } from 'lucide-react';
 
 interface RepPortfolioProps {

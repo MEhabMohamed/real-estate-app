@@ -1,6 +1,6 @@
 import React from 'react';
 import { Bed, Bath, Ruler, MapPin, Trash2, CheckCircle2, AlertCircle } from 'lucide-react';
-import type { PropertyUnit } from '../db/dbTypes';
+import type { PropertyUnit } from '../types/realEstateTypes';
 
 interface UnitCardProps {
   unit: PropertyUnit;

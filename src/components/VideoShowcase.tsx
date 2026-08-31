@@ -1,5 +1,5 @@
 import React from 'react';
-import type { ExplanatoryVideo } from '../db/dbTypes';
+import type { ExplanatoryVideo } from '../types/realEstateTypes';
 import { Play } from 'lucide-react';
 
 interface VideoShowcaseProps {

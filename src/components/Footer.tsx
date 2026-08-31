@@ -1,5 +1,5 @@
 import React from 'react';
-import type { SiteInfo } from '../db/dbTypes';
+import type { SiteInfo } from '../types/realEstateTypes';
 import { Building2, Phone, Mail, MapPin, Clock } from 'lucide-react';
 
 interface FooterProps {

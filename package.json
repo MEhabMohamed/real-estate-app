@@ -9,7 +9,7 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "deploy": "gcloud builds submit --tag gcr.io/fatma-real-estate/real-estate-app --timeout=900s && gcloud run deploy real-estate-service --image=gcr.io/fatma-real-estate/real-estate-app --platform=managed --region=us-central1 --add-cloudsql-instances=fatma-real-estate:us-central1:real-estate-db --set-env-vars=\"DB_USER=postgres,DB_PASSWORD=$DB_PASSWORD,DB_NAME=real_estate_db,DB_SOCKET_PATH=/cloudsql/fatma-real-estate:us-central1:real-estate-db,WAVALIDATOR_API_KEY=$WAVALIDATOR_API_KEY,EMAIL_USER=$EMAIL_USER,EMAIL_PASS=$EMAIL_PASS,ELASTIC_APM_SERVICE_NAME=real-estate-app,ELASTIC_APM_API_KEY=dUs4Z2NKOEJ2ajB4WGZyekkyQjM6U1BQdVEwVFpxNmxIeHZHM1MzQjg1dw==,ELASTIC_APM_SERVER_URL=https://my-observability-project-d309e6.apm.us-central1.gcp.elastic.cloud:443,ELASTIC_APM_ENVIRONMENT=production\" --allow-unauthenticated --port=5000 --quiet"
+    "deploy": "gcloud builds submit --tag gcr.io/fatma-real-estate/real-estate-app --timeout=900s && gcloud run deploy real-estate-service --image=gcr.io/fatma-real-estate/real-estate-app --platform=managed --region=us-central1 --set-env-vars=\"WAVALIDATOR_API_KEY=$WAVALIDATOR_API_KEY,EMAIL_USER=$EMAIL_USER,EMAIL_PASS=$EMAIL_PASS,ELASTIC_APM_SERVICE_NAME=real-estate-app,ELASTIC_APM_API_KEY=dUs4Z2NKOEJ2ajB4WGZyekkyQjM6U1BQdVEwVFpxNmxIeHZHM1MzQjg1dw==,ELASTIC_APM_SERVER_URL=https://my-observability-project-d309e6.apm.us-central1.gcp.elastic.cloud:443,ELASTIC_APM_ENVIRONMENT=production\" --allow-unauthenticated --port=5000 --quiet"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",
@@ -21,7 +21,6 @@
     "express": "^5.2.1",
     "lucide-react": "^1.21.0",
     "nodemailer": "^9.0.3",
-    "pg": "^8.22.0",
     "react": "^19.2.6",
     "react-dom": "^19.2.6"
   },
@@ -32,7 +31,6 @@
     "@types/express": "^5.0.6",
     "@types/node": "^24.12.3",
     "@types/nodemailer": "^8.0.1",
-    "@types/pg": "^8.20.0",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.1",

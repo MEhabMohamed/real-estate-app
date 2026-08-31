@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import type { PropertyUnit, SiteInfo } from '../db/dbTypes';
+import type { PropertyUnit, SiteInfo } from '../types/realEstateTypes';
+import { sessionStore } from '../services/sessionStore';
 import { UnitCard } from './UnitCard';
 import { Search, SlidersHorizontal, Send, X, Check, MessageSquare, MessageCircle } from 'lucide-react';
 
@@ -70,38 +71,27 @@ export const UnitsGrid: React.FC<UnitsGridProps> = ({ units, siteInfo }) => {
       }
 
       try {
-        const response = await fetch('/api/inquiries', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            propertyId: inquireUnit?.id,
-            propertyTitle: inquireUnit?.title,
-            propertyImage: inquireUnit?.imageUrl,
-            propertyPrice: inquireUnit?.price,
-            customerName: inquiryForm.name,
-            customerEmail: inquiryForm.email,
-            customerPhone: inquiryForm.phone,
-            customerMessage: inquiryForm.note,
-            hasWhatsApp
-          })
+        sessionStore.saveInquiry({
+          propertyId: inquireUnit?.id,
+          propertyTitle: inquireUnit?.title,
+          propertyImage: inquireUnit?.imageUrl,
+          propertyPrice: inquireUnit?.price,
+          customerName: inquiryForm.name,
+          customerEmail: inquiryForm.email,
+          customerPhone: inquiryForm.phone,
+          customerMessage: inquiryForm.note
         });
 
-        const data = await response.json();
-        if (response.ok && data.success) {
-          setSubmitSuccess(true);
-          setTimeout(() => {
-            setInquiryForm({ name: '', email: '', phone: '', note: '' });
-            setInquireUnit(null);
-            setSubmitSuccess(false);
-            setIsSubmitting(false);
-          }, 2500);
-        } else {
-          setSubmitError(data.error || 'Failed to send inquiry.');
+        setSubmitSuccess(true);
+        setTimeout(() => {
+          setInquiryForm({ name: '', email: '', phone: '', note: '' });
+          setInquireUnit(null);
+          setSubmitSuccess(false);
           setIsSubmitting(false);
-        }
+        }, 2000);
       } catch (err) {
-        console.error('Error submitting inquiry:', err);
-        setSubmitError('Network error submitting inquiry.');
+        console.error('Error saving inquiry:', err);
+        setSubmitError('Failed to record inquiry in session store.');
         setIsSubmitting(false);
       }
     } else {

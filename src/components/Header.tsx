@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Building2, Menu, X, LogOut, Sun, Moon } from 'lucide-react';
-import type { SiteInfo } from '../db/dbTypes';
+import type { SiteInfo } from '../types/realEstateTypes';
 
 interface HeaderProps {
   siteInfo: SiteInfo;

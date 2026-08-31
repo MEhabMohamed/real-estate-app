@@ -7,7 +7,8 @@ import type {
   DeveloperInfo,
   SiteInfo,
   Inquiry
-} from '../db/dbTypes';
+} from '../types/realEstateTypes';
+import { sessionStore } from '../services/sessionStore';
 import {
   Image,
   Building,
@@ -121,15 +122,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     description: ''
   });
 
-  const fetchInquiries = async () => {
+  const fetchInquiries = () => {
     if (!isAdmin) return;
     setInquiriesLoading(true);
     try {
-      const res = await fetch('/api/inquiries');
-      if (res.ok) {
-        const data = await res.json();
-        setInquiries(data);
-      }
+      const data = sessionStore.getInquiries();
+      setInquiries(data);
     } catch (err) {
       console.error('Failed to fetch inquiries:', err);
     } finally {
@@ -143,33 +141,28 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     }
   }, [isAdmin]);
 
-  const handleToggleRead = async (id: number, currentReadStatus: boolean) => {
-    try {
-      const res = await fetch(`/api/inquiries/${id}/read`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ isRead: !currentReadStatus }),
-      });
-      if (res.ok) {
-        setInquiries(prev => prev.map(inq => inq.id === id ? { ...inq, isRead: !currentReadStatus } : inq));
+  useEffect(() => {
+    const handleInquiriesUpdate = (e: Event) => {
+      const customEvent = e as CustomEvent<Inquiry[]>;
+      if (customEvent.detail) {
+        setInquiries(customEvent.detail);
+      } else {
+        setInquiries(sessionStore.getInquiries());
       }
-    } catch (err) {
-      console.error('Failed to toggle read status:', err);
-    }
+    };
+    window.addEventListener('aura_inquiries_updated', handleInquiriesUpdate);
+    return () => window.removeEventListener('aura_inquiries_updated', handleInquiriesUpdate);
+  }, []);
+
+  const handleToggleRead = (id: number) => {
+    const updated = sessionStore.toggleInquiryRead(id);
+    setInquiries(updated);
   };
 
-  const handleDeleteInquiry = async (id: number) => {
+  const handleDeleteInquiry = (id: number) => {
     if (window.confirm('Are you sure you want to delete this inquiry?')) {
-      try {
-        const res = await fetch(`/api/inquiries/${id}`, {
-          method: 'DELETE',
-        });
-        if (res.ok) {
-          setInquiries(prev => prev.filter(inq => inq.id !== id));
-        }
-      } catch (err) {
-        console.error('Failed to delete inquiry:', err);
-      }
+      const updated = sessionStore.deleteInquiry(id);
+      setInquiries(updated);
     }
   };
 
@@ -184,62 +177,42 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       setVerifyingToken(true);
       setRecoveryView('reset_form');
       
-      // verify token with server
-      fetch('/api/admin/verify-reset-token', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token: resetToken })
-      })
-      .then(res => res.json())
-      .then(data => {
-        setVerifyingToken(false);
-        if (!data.valid) {
-          setRecoveryError(data.error || 'The reset link is invalid or has expired.');
-          setRecoveryView('login');
-          // Clear query params
-          window.history.replaceState(null, '', window.location.pathname);
-        }
-      })
-      .catch(err => {
-        console.error('Verify token error:', err);
-        setVerifyingToken(false);
-        setRecoveryError('Failed to verify recovery link token.');
+      const res = sessionStore.verifyResetToken(resetToken);
+      setVerifyingToken(false);
+      if (!res.valid) {
+        setRecoveryError(res.error || 'The reset link is invalid or has expired.');
         setRecoveryView('login');
-      });
+        window.history.replaceState(null, '', window.location.pathname);
+      }
     }
   }, []);
 
-  const handleRequestReset = async (method: 'email') => {
+  const handleRequestReset = (method: 'email') => {
     setRequestLoading(true);
     setRecoveryError('');
     setRecoverySuccess('');
     try {
-      const res = await fetch('/api/admin/request-reset', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ method })
-      });
-      const data = await res.json();
-      if (res.ok && data.success) {
+      const data = sessionStore.requestPasscodeReset(method, window.location.origin);
+      if (data.success) {
         if (data.simulatedEmailBody) {
           setRecoveryEmailSimulated(data.simulatedEmailBody);
-          setResetTokenVal(data.resetUrl);
+          setResetTokenVal(data.resetUrl || '');
           setRecoveryView('email_simulated');
         } else {
-          setRecoverySuccess(`A passcode reset link (valid for 15 minutes) has been sent to your recovery email via email. Please wait at least 60 seconds before requesting another link.`);
+          setRecoverySuccess(`A passcode reset link (valid for 15 minutes) has been sent to your recovery email.`);
         }
       } else {
         setRecoveryError(data.error || 'Failed to request passcode reset.');
       }
     } catch (err) {
       console.error('Request reset error:', err);
-      setRecoveryError('Network error requesting passcode reset.');
+      setRecoveryError('Error requesting passcode reset.');
     } finally {
       setRequestLoading(false);
     }
   };
 
-  const handleResetPassword = async (e: React.FormEvent<HTMLFormElement>) => {
+  const handleResetPassword = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setRecoveryError('');
     setRecoverySuccess('');
@@ -253,29 +226,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       return;
     }
 
-    try {
-      const res = await fetch('/api/admin/reset-password', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token, newPasscode })
-      });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        setRecoverySuccess('Passcode reset successfully! Redirecting...');
-        setTimeout(() => {
-          window.history.replaceState(null, '', window.location.pathname);
-          setRecoveryView('login');
-          setRecoverySuccess('');
-          setNewPasscode('');
-          setConfirmPasscode('');
-          setToken('');
-        }, 2000);
-      } else {
-        setRecoveryError(data.error || 'Failed to reset passcode.');
-      }
-    } catch (err) {
-      console.error('Reset password error:', err);
-      setRecoveryError('Network error resetting passcode.');
+    const res = sessionStore.resetAdminPasscode(token, newPasscode);
+    if (res.success) {
+      setRecoverySuccess('Passcode reset successfully! Redirecting...');
+      setTimeout(() => {
+        window.history.replaceState(null, '', window.location.pathname);
+        setRecoveryView('login');
+        setRecoverySuccess('');
+        setNewPasscode('');
+        setConfirmPasscode('');
+        setToken('');
+      }, 2000);
+    } else {
+      setRecoveryError(res.error || 'Failed to reset passcode.');
     }
   };
 
@@ -450,7 +413,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   };
 
   // Change Admin Passcode action
-  const handlePasscodeChange = async (e: React.SubmitEvent<HTMLFormElement>) => {
+  const handlePasscodeChange = (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     setPasscodeError('');
     setPasscodeSuccess('');
@@ -460,24 +423,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       return;
     }
 
-    try {
-      const res = await fetch('/api/admin/change-password', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ currentPasscode, newPasscode }),
-      });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        setPasscodeSuccess('Passcode updated successfully inside environment file.');
-        setCurrentPasscode('');
-        setNewPasscode('');
-        setConfirmPasscode('');
-      } else {
-        setPasscodeError(data.error || 'Failed to change passcode.');
-      }
-    } catch (err) {
-      console.error('Error changing passcode:', err);
-      setPasscodeError('Network error changing passcode.');
+    const res = sessionStore.changeAdminPasscode(currentPasscode, newPasscode);
+    if (res.success) {
+      setPasscodeSuccess('Passcode updated successfully in session workspace.');
+      setCurrentPasscode('');
+      setNewPasscode('');
+      setConfirmPasscode('');
+    } else {
+      setPasscodeError(res.error || 'Failed to change passcode.');
     }
   };
 
@@ -1732,7 +1685,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between border-t border-white/5 pt-4 gap-3">
                             <div className="flex items-center justify-between sm:justify-start gap-3">
                               <button
-                                onClick={() => handleToggleRead(inq.id, inq.isRead)}
+                                onClick={() => handleToggleRead(inq.id)}
                                 className={`py-1.5 px-3 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
                                   inq.isRead
                                     ? 'bg-transparent border-white/10 text-slate-400 hover:text-slate-200 hover:border-white/20'
