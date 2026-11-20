@@ -183,6 +183,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       setToken(resetToken);
       setVerifyingToken(true);
       setRecoveryView('reset_form');
+<<<<<<< Updated upstream
       
       // verify token with server
       fetch('/api/admin/verify-reset-token', {
@@ -204,6 +205,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         console.error('Verify token error:', err);
         setVerifyingToken(false);
         setRecoveryError('Failed to verify recovery link token.');
+=======
+
+      const res = sessionStore.verifyResetToken(resetToken);
+      setVerifyingToken(false);
+      if (!res.valid) {
+        setRecoveryError(res.error || 'The reset link is invalid or has expired.');
+>>>>>>> Stashed changes
         setRecoveryView('login');
       });
     }
@@ -591,8 +599,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <pre>{recoveryEmailSimulated}</pre>
             </div>
 
-            <a 
-              href={resetTokenVal} 
+            <a
+              href={resetTokenVal}
               onClick={(e) => {
                 e.preventDefault();
                 const url = new URL(resetTokenVal);
@@ -1517,7 +1525,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   {/* Style Customization Section */}
                   <div className="border-t border-white/5 pt-6 mt-4 flex flex-col gap-5">
                     <h4 className="text-sm font-bold text-white mb-1 uppercase tracking-wider">Design & Style Configuration</h4>
-                    
+
                     <div className="form-row">
                       {/* Font Shadow Color Palette */}
                       <div className="form-group">
@@ -1532,7 +1540,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             />
                             <span className="text-xs font-mono text-slate-300">{siteInfo.shadowColor || '#fbbf24'}</span>
                           </div>
-                          
+
                           {/* Shadow Color Presets */}
                           <div className="flex flex-wrap gap-2">
                             {[
@@ -1664,18 +1672,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       return (
                         <div
                           key={inq.id}
-                          className={`p-6 rounded-2xl border flex flex-col gap-5 transition-all duration-200 ${
-                            inq.isRead
+                          className={`p-6 rounded-2xl border flex flex-col gap-5 transition-all duration-200 ${inq.isRead
                               ? 'bg-[#0f172a]/30 border-white/5'
                               : 'bg-[#10b981]/5 border-[#10b981]/25 relative shadow-lg'
-                          }`}
+                            }`}
                         >
                           {!inq.isRead && (
                             <span className="absolute top-4 right-4 w-2.5 h-2.5 rounded-full bg-[#10b981]" title="New unread message" />
                           )}
-                          
+
                           <div className="grid grid-cols-1 md:grid-cols-[1.5fr_1fr] gap-6">
-                            
+
                             {/* Client & Message Details */}
                             <div className="flex flex-col gap-3.5">
                               <div>
@@ -1732,12 +1739,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between border-t border-white/5 pt-4 gap-3">
                             <div className="flex items-center justify-between sm:justify-start gap-3">
                               <button
+<<<<<<< Updated upstream
                                 onClick={() => handleToggleRead(inq.id, inq.isRead)}
                                 className={`py-1.5 px-3 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
                                   inq.isRead
+=======
+                                onClick={() => handleToggleRead(inq.id)}
+                                className={`py-1.5 px-3 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${inq.isRead
+>>>>>>> Stashed changes
                                     ? 'bg-transparent border-white/10 text-slate-400 hover:text-slate-200 hover:border-white/20'
                                     : 'bg-[#10b981]/10 border-[#10b981]/30 text-[#10b981] hover:bg-[#10b981]/20'
-                                }`}
+                                  }`}
                               >
                                 {inq.isRead ? 'Mark Unread' : 'Mark Read'}
                               </button>
@@ -1749,7 +1761,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 <Trash2 size={16} />
                               </button>
                             </div>
-                            
+
                             <div className="flex gap-2.5">
                               <a
                                 href={`mailto:${inq.customerEmail}?subject=Regarding your inquiry for ${inq.propertyTitle}`}

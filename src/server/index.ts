@@ -1,6 +1,8 @@
 import 'dotenv/config';
 import apm from 'elastic-apm-node';
+import { env } from './lib/config/env';
 
+<<<<<<< Updated upstream
 apm.start({
   serviceName: process.env.ELASTIC_APM_SERVICE_NAME,
   apiKey: process.env.ELASTIC_APM_API_KEY,
@@ -1276,3 +1278,24 @@ app.listen(PORT, async () => {
     console.error('Failed to init DB on startup:', e);
   }
 });
+=======
+if (env.apm.serviceName && env.apm.serverUrl) {
+  apm.start({
+    serviceName: env.apm.serviceName,
+    apiKey: env.apm.apiKey,
+    serverUrl: env.apm.serverUrl,
+    environment: env.apm.environment,
+  });
+}
+
+import { createApp } from './app';
+
+const app = createApp();
+const server = app.listen(env.port, () => {
+  console.log(`Real Estate backend running on port ${env.port} (${env.nodeEnv})`);
+});
+
+const shutdown = () => server.close(() => process.exit(0));
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);
+>>>>>>> Stashed changes

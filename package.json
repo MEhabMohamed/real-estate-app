@@ -9,7 +9,13 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
+<<<<<<< Updated upstream
     "deploy": "gcloud builds submit --tag gcr.io/fatma-real-estate/real-estate-app --timeout=900s && gcloud run deploy real-estate-service --image=gcr.io/fatma-real-estate/real-estate-app --platform=managed --region=us-central1 --add-cloudsql-instances=fatma-real-estate:us-central1:real-estate-db --set-env-vars=\"DB_USER=postgres,DB_PASSWORD=$DB_PASSWORD,DB_NAME=real_estate_db,DB_SOCKET_PATH=/cloudsql/fatma-real-estate:us-central1:real-estate-db,WAVALIDATOR_API_KEY=$WAVALIDATOR_API_KEY,EMAIL_USER=$EMAIL_USER,EMAIL_PASS=$EMAIL_PASS,ELASTIC_APM_SERVICE_NAME=real-estate-app,ELASTIC_APM_API_KEY=dUs4Z2NKOEJ2ajB4WGZyekkyQjM6U1BQdVEwVFpxNmxIeHZHM1MzQjg1dw==,ELASTIC_APM_SERVER_URL=https://my-observability-project-d309e6.apm.us-central1.gcp.elastic.cloud:443,ELASTIC_APM_ENVIRONMENT=production\" --allow-unauthenticated --port=5000 --quiet"
+=======
+    "migrate": "tsx -e \"import { runMigrations, closeKnex } from './src/server/lib/knex/knex'; runMigrations().then(() => closeKnex());\"",
+    "seed:users": "tsx src/server/scripts/seed-users.ts",
+    "deploy": "gcloud builds submit --tag gcr.io/fatma-real-estate/real-estate-app --timeout=900s && gcloud run deploy real-estate-service --image=gcr.io/fatma-real-estate/real-estate-app --platform=managed --region=us-central1 --set-env-vars=\"WAVALIDATOR_API_KEY=$WAVALIDATOR_API_KEY,EMAIL_USER=$EMAIL_USER,EMAIL_PASS=$EMAIL_PASS,ELASTIC_APM_SERVICE_NAME=real-estate-app,ELASTIC_APM_API_KEY=$ELASTIC_APM_API_KEY,ELASTIC_APM_SERVER_URL=$ELASTIC_APM_SERVER_URL,ELASTIC_APM_ENVIRONMENT=production\" --allow-unauthenticated --port=5000 --quiet"
+>>>>>>> Stashed changes
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",
@@ -19,9 +25,15 @@
     "dotenv": "^17.4.2",
     "elastic-apm-node": "^4.18.0",
     "express": "^5.2.1",
+    "ioredis": "^6.0.0",
+    "knex": "^3.3.0",
     "lucide-react": "^1.21.0",
     "nodemailer": "^9.0.3",
+<<<<<<< Updated upstream
     "pg": "^8.22.0",
+=======
+    "pg": "^8.23.1",
+>>>>>>> Stashed changes
     "react": "^19.2.6",
     "react-dom": "^19.2.6"
   },
