@@ -11,11 +11,16 @@ interface HeroProps {
 export const Hero: React.FC<HeroProps> = ({ siteInfo, backgroundImage, theme }) => {
   const scrollIntervalRef = useRef<number | null>(null);
   const justStoppedRef = useRef<boolean>(false);
+  const stopScrollListenerRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     return () => {
       if (scrollIntervalRef.current) {
         cancelAnimationFrame(scrollIntervalRef.current);
+      }
+      if (stopScrollListenerRef.current) {
+        window.removeEventListener('click', stopScrollListenerRef.current, { capture: true });
+        stopScrollListenerRef.current = null;
       }
     };
   }, []);
@@ -36,11 +41,10 @@ export const Hero: React.FC<HeroProps> = ({ siteInfo, backgroundImage, theme }) 
         justStoppedRef.current = false;
       }, 50);
     }
-    window.removeEventListener('click', stopScrollClick, { capture: true });
-  };
-
-  const stopScrollClick = () => {
-    stopScroll();
+    if (stopScrollListenerRef.current) {
+      window.removeEventListener('click', stopScrollListenerRef.current, { capture: true });
+      stopScrollListenerRef.current = null;
+    }
   };
 
   const handleExploreClick = (e: React.MouseEvent) => {
@@ -68,6 +72,10 @@ export const Hero: React.FC<HeroProps> = ({ siteInfo, backgroundImage, theme }) 
     };
     scrollIntervalRef.current = requestAnimationFrame(step);
 
+    const stopScrollClick = () => {
+      stopScroll();
+    };
+    stopScrollListenerRef.current = stopScrollClick;
     window.addEventListener('click', stopScrollClick, { capture: true });
   };
 

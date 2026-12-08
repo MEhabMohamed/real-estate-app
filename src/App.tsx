@@ -79,7 +79,6 @@ function App() {
   useEffect(() => {
     const themeClass = theme === 'light' ? 'theme-light' : 'theme-dark';
     document.documentElement.className = themeClass;
-    localStorage.setItem('site_theme', theme);
   }, [theme]);
 
   // Sync custom design tokens (font shadow color, logo gradient start & end) with document root
@@ -109,7 +108,11 @@ function App() {
   }, []);
 
   const toggleTheme = () => {
-    setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
+    setTheme((prev) => {
+      const next = prev === 'light' ? 'dark' : 'light';
+      localStorage.setItem('site_theme', next);
+      return next;
+    });
   };
 
   const handleSaveDb = (newDb: RealEstateDB) => {

@@ -269,7 +269,7 @@ export const sessionStore = {
 
   authenticateAdmin(passcode: string): boolean {
     const currentPasscode = this.getAdminPasscode();
-    const isValid = passcode === currentPasscode || passcode === 'admin123';
+    const isValid = passcode === currentPasscode;
     if (isValid) {
       this.setAdminAuthenticated(true);
     }
@@ -278,7 +278,7 @@ export const sessionStore = {
 
   changeAdminPasscode(currentPasscode: string, newPasscode: string): { success: boolean; error?: string } {
     const stored = this.getAdminPasscode();
-    if (currentPasscode !== stored && currentPasscode !== 'admin123') {
+    if (currentPasscode !== stored) {
       return { success: false, error: 'Current passcode is incorrect.' };
     }
     if (!newPasscode || newPasscode.trim().length < 4) {

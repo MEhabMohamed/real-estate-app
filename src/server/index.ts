@@ -1,7 +1,7 @@
 import 'dotenv/config';
-import apm from 'elastic-apm-node';
 
 if (process.env.ELASTIC_APM_SERVICE_NAME && process.env.ELASTIC_APM_SERVER_URL) {
+  const { default: apm } = await import('elastic-apm-node');
   apm.start({
     serviceName: process.env.ELASTIC_APM_SERVICE_NAME,
     apiKey: process.env.ELASTIC_APM_API_KEY,
@@ -33,11 +33,20 @@ app.get('/api/health', (_req, res) => {
 const distPath = path.join(process.cwd(), 'dist');
 app.use(express.static(distPath));
 
+// Return 404 JSON for unmatched API routes
+app.use('/api', (_req, res) => {
+  res.status(404).json({ error: 'Not found' });
+});
+
 // Client-side SPA catch-all
 app.get(/^\/(?!api).*/, (_req, res) => {
   res.sendFile(path.join(distPath, 'index.html'));
 });
 
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT} (Session Store Mode)`);
-});
+export { app };
+
+if (process.env.NODE_ENV !== 'test') {
+  app.listen(PORT, () => {
+    console.log(`Server running on port ${PORT} (Session Store Mode)`);
+  });
+}

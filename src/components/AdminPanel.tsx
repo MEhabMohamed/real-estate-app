@@ -322,14 +322,21 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     e.preventDefault();
 
     // Extract ID if full youtube URL is provided
-    let ytId = newVideo.youtubeId;
+    let ytId = newVideo.youtubeId.trim();
     if (ytId.includes('youtube.com') || ytId.includes('youtu.be')) {
       try {
         const urlObj = new URL(ytId);
-        if (ytId.includes('youtu.be')) {
-          ytId = urlObj.pathname.substring(1);
+        const pathParts = urlObj.pathname.split('/').filter(Boolean);
+        let parsedId = '';
+        if (urlObj.hostname.includes('youtu.be')) {
+          parsedId = pathParts[0] || '';
+        } else if (pathParts[0] === 'shorts' || pathParts[0] === 'embed') {
+          parsedId = pathParts[1] || '';
         } else {
-          ytId = urlObj.searchParams.get('v') || '';
+          parsedId = urlObj.searchParams.get('v') || '';
+        }
+        if (parsedId) {
+          ytId = parsedId;
         }
       } catch (err) {
         console.error('Failed to parse YouTube URL, using raw input');

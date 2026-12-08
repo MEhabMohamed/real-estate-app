@@ -9,7 +9,8 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "deploy": "gcloud builds submit --tag gcr.io/fatma-real-estate/real-estate-app --timeout=900s && gcloud run deploy real-estate-service --image=gcr.io/fatma-real-estate/real-estate-app --platform=managed --region=us-central1 --set-env-vars=\"WAVALIDATOR_API_KEY=$WAVALIDATOR_API_KEY,EMAIL_USER=$EMAIL_USER,EMAIL_PASS=$EMAIL_PASS,ELASTIC_APM_SERVICE_NAME=real-estate-app,ELASTIC_APM_API_KEY=dUs4Z2NKOEJ2ajB4WGZyekkyQjM6U1BQdVEwVFpxNmxIeHZHM1MzQjg1dw==,ELASTIC_APM_SERVER_URL=https://my-observability-project-d309e6.apm.us-central1.gcp.elastic.cloud:443,ELASTIC_APM_ENVIRONMENT=production\" --allow-unauthenticated --port=5000 --quiet"
+    "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js",
+    "deploy": "gcloud builds submit --tag gcr.io/fatma-real-estate/real-estate-app --timeout=900s && gcloud run deploy real-estate-service --image=gcr.io/fatma-real-estate/real-estate-app --platform=managed --region=us-central1 --set-secrets=\"WAVALIDATOR_API_KEY=WAVALIDATOR_API_KEY:latest,EMAIL_USER=EMAIL_USER:latest,EMAIL_PASS=EMAIL_PASS:latest,ELASTIC_APM_API_KEY=ELASTIC_APM_API_KEY:latest\" --set-env-vars=\"ELASTIC_APM_SERVICE_NAME=real-estate-app,ELASTIC_APM_SERVER_URL=$ELASTIC_APM_SERVER_URL,ELASTIC_APM_ENVIRONMENT=production\" --allow-unauthenticated --port=5000 --quiet"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",
@@ -29,6 +30,7 @@
     "@tailwindcss/vite": "^4.3.1",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
+    "@types/jest": "^30.0.0",
     "@types/node": "^24.12.3",
     "@types/nodemailer": "^8.0.1",
     "@types/react": "^19.2.14",
@@ -39,7 +41,9 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.2",
     "globals": "^17.6.0",
+    "jest": "^30.5.2",
     "tailwindcss": "^4.3.1",
+    "ts-jest": "^29.4.15",
     "tsx": "^4.22.4",
     "typescript": "~6.0.2",
     "typescript-eslint": "^8.59.2",
